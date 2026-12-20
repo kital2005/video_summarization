@@ -1,0 +1,7 @@
+# Chủ sở hữu: thành viên C
+# Baseline đơn giản (BiLSTM). Khi đã chọn được repo công bố (VASNet, DR-DSN, ...),
+# đăng ký thêm model mới và tạo file cấu hình tương ứng, xem README.
+name: baseline
+hidden_dim: 256
+num_layers: 1
+dropout: 0.2

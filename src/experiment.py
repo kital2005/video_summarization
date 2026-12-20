@@ -1,0 +1,156 @@
+"""Điều phối toàn bộ một lần chạy thí nghiệm: dữ liệu -> model -> huấn luyện -> đánh giá -> lưu kết quả.
+
+Chủ sở hữu: thành viên A. Các module khác (data, models, training, evaluation) chỉ giao tiếp
+qua giao diện chung ghi trong README và tài liệu phân công.
+"""
+import hashlib
+import time
+
+import numpy as np
+import torch
+from omegaconf import OmegaConf
+
+from .data.dataset import VideoSummDataset
+from .data.preprocessing import load_or_create_splits
+from .evaluation.metrics import average_metrics, evaluate_video
+from .evaluation.summary import find_video_file, write_summary_video
+from .models import build_model
+from .training.trainer import Trainer
+from .utils.logger import get_logger
+from .utils.paths import resolve_path
+from .utils.run_manager import RunManager
+from .utils.seed import set_seed
+
+
+def _resolve_device(name: str):
+    if name == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.device(name)
+
+
+def _data_version(h5_path) -> dict:
+    """Dấu vết phiên bản dữ liệu: tên file, kích thước và md5 của 4MB đầu."""
+    md5 = hashlib.md5()
+    with open(h5_path, "rb") as f:
+        md5.update(f.read(4 * 1024 * 1024))
+    return {"file": h5_path.name, "size_bytes": h5_path.stat().st_size, "md5_head": md5.hexdigest()}
+
+
+def run_experiment(cfg) -> dict:
+    run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name)
+    logger = get_logger("vsum", run.path("log.txt"))
+    run.save_config(cfg)
+    logger.info(f"Thư mục kết quả: {run.run_dir}")
+    logger.info(f"Cấu hình:\n{OmegaConf.to_yaml(cfg, resolve=True)}")
+
+    device = _resolve_device(cfg.device)
+    h5_path = resolve_path(cfg.dataset.h5_path)
+    ds = VideoSummDataset(h5_path, cache=cfg.dataset.cache)
+    feature_dim = ds.feature_dim
+    if feature_dim != cfg.dataset.feature_dim:
+        logger.warning(
+            f"feature_dim trong config ({cfg.dataset.feature_dim}) khác dữ liệu ({feature_dim}); "
+            "dùng giá trị của dữ liệu."
+        )
+    logger.info(f"Dữ liệu: {cfg.dataset.name}, {len(ds)} video, feature_dim={feature_dim}, device={device}")
+
+    k = int(cfg.evaluation.folds)
+    split_path = (
+        resolve_path(cfg.dataset.split_file)
+        if cfg.dataset.split_file
+        else h5_path.parent / f"splits_{k}fold_seed{cfg.evaluation.split_seed}.json"
+    )
+    splits = load_or_create_splits(ds.keys, k, cfg.evaluation.split_seed, split_path)
+    fold_ids = list(range(len(splits))) if cfg.evaluation.fold < 0 else [int(cfg.evaluation.fold)]
+    logger.info(f"Split: {split_path.name}; chạy các fold: {fold_ids}")
+
+    model_cfg = OmegaConf.to_container(cfg.model, resolve=True)
+    video_dir = resolve_path(cfg.dataset.video_dir) if cfg.dataset.video_dir else None
+    budget, eval_metric = float(cfg.evaluation.budget), cfg.dataset.eval_metric
+
+    per_fold, all_predictions, histories = [], {}, {}
+    train_time = infer_time = 0.0
+    num_params = 0
+    videos_written = 0
+
+    for f in fold_ids:
+        logger.info(f"=== Fold {f} ===")
+        set_seed(int(cfg.seed) + f)
+        model = build_model(model_cfg, input_dim=feature_dim)
+        num_params = sum(p.numel() for p in model.parameters())
+        trainer = Trainer(model, cfg.train, device, logger, seed=int(cfg.seed) + f)
+
+        train_samples = ds.samples(splits[f]["train"])
+        test_samples = ds.samples(splits[f]["test"])
+        info = trainer.fit(train_samples)
+        train_time += info["train_time_sec"]
+        histories[f"fold_{f}"] = info["loss"]
+
+        t0 = time.time()
+        preds = {s["video_key"]: trainer.predict(s) for s in test_samples}
+        infer_time += time.time() - t0
+
+        per_video, saved = [], 0
+        for s in test_samples:
+            res, summary = evaluate_video(preds[s["video_key"]], s["segment_metadata"], budget, eval_metric)
+            res["video"] = s["video_name"]
+            per_video.append(res)
+
+            if cfg.output.save_videos and saved < cfg.output.max_videos_per_fold:
+                vpath = find_video_file(video_dir, s["video_name"])
+                if vpath is not None:
+                    out = run.path(f"summary_videos/{s['video_name']}_summary.mp4")
+                    n = write_summary_video(vpath, summary, out)
+                    saved += 1
+                    videos_written += 1
+                    logger.info(f"  video tóm tắt: {out.name} ({n} frame)")
+        if cfg.output.save_videos and video_dir is not None and saved == 0:
+            logger.warning(f"  không tìm thấy video gốc trong {video_dir}, bỏ qua tạo video tóm tắt")
+
+        avg = average_metrics(per_video)
+        avg.update({"fold": f, "n_test_videos": len(test_samples)})
+        per_fold.append(avg)
+        all_predictions.update({f"{s['video_name']}": preds[s["video_key"]] for s in test_samples})
+        logger.info(
+            f"  Fold {f}: F1={avg['f1']*100:.2f}  Spearman={avg['spearman']:.4f}  Kendall={avg['kendall']:.4f}"
+        )
+        if cfg.output.save_checkpoint:
+            trainer.save_checkpoint(run.path(f"checkpoint_fold{f}.pth"))
+
+    overall = {
+        m: float(np.nanmean([p[m] for p in per_fold])) for m in ("f1", "spearman", "kendall")
+    }
+    f1_std = float(np.nanstd([p["f1"] for p in per_fold]))
+
+    metrics = {
+        "run_id": run.run_id,
+        "status": "done",
+        "dataset": cfg.dataset.name,
+        "dataset_version": _data_version(h5_path),
+        "model": cfg.model.name,
+        "model_params": {k_: v for k_, v in model_cfg.items() if k_ != "name"},
+        "seed": int(cfg.seed),
+        "train": OmegaConf.to_container(cfg.train, resolve=True),
+        "evaluation": OmegaConf.to_container(cfg.evaluation, resolve=True),
+        "folds_run": fold_ids,
+        "f1": overall["f1"],
+        "f1_std": f1_std,
+        "spearman": overall["spearman"],
+        "kendall": overall["kendall"],
+        "per_fold": per_fold,
+        "train_time_sec": train_time,
+        "inference_time_sec": infer_time,
+        "num_params": int(num_params),
+        "summary_videos_written": videos_written,
+    }
+    run.save_json("metrics.json", metrics)
+    run.save_json("train_history.json", histories)
+    if cfg.output.save_predictions:
+        np.savez(run.path("predictions.npz"), **all_predictions)
+
+    logger.info(
+        f"KẾT QUẢ ({cfg.dataset.name}/{cfg.model.name}): F1={overall['f1']*100:.2f} ± {f1_std*100:.2f}  "
+        f"Spearman={overall['spearman']:.4f}  Kendall={overall['kendall']:.4f}  "
+        f"train={train_time:.1f}s  params={num_params}"
+    )
+    return metrics

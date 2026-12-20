@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Dữ liệu và kết quả không đưa lên git (để trên ổ chung)
+datasets/*/*.h5
+datasets/*/video/
+datasets/dummy/
+outputs/*
+!outputs/.gitkeep
+*.pth

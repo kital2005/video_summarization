@@ -1,0 +1,5 @@
+# Chủ sở hữu: thành viên C
+# Model thứ hai, dùng để chứng minh thay model mà không sửa luồng dữ liệu và đánh giá.
+name: mlp
+hidden_dim: 256
+dropout: 0.2

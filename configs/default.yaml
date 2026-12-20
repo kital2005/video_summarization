@@ -1,0 +1,48 @@
+# Cấu hình mặc định (Hydra). Mọi giá trị đều có thể ghi đè từ dòng lệnh, ví dụ:
+#   python main.py dataset=tvsum model=baseline train.lr=0.0005 seed=1
+#
+# Chủ sở hữu: thành viên A (framework). Các nhóm tham số dataset.* do B, model.* do C
+# thêm file riêng trong configs/dataset/ và configs/model/.
+
+defaults:
+  - dataset: tvsum
+  - model: baseline
+  - _self_
+  - override hydra/job_logging: disabled
+  - override hydra/hydra_logging: disabled
+
+seed: 42
+device: auto            # auto | cpu | cuda
+
+train:
+  optimizer: adam       # adam | adamw | sgd
+  lr: 0.0001
+  weight_decay: 0.0
+  epochs: 100
+  batch_size: 8         # số video cho mỗi lần cập nhật trọng số (cộng dồn gradient)
+  loss: mse             # mse | l1 | bce
+  grad_clip: 5.0        # 0 = tắt
+  log_every: 10         # ghi log mỗi N epoch
+
+evaluation:
+  budget: 0.15          # ngân sách tóm tắt (tỉ lệ độ dài video)
+  folds: 5              # số fold (chia theo video)
+  fold: -1              # -1 = chạy tất cả các fold; 0..folds-1 = chỉ chạy 1 fold
+  split_seed: 42        # seed chia fold, giữ nguyên để mọi model dùng chung fold
+
+output:
+  root: outputs
+  save_checkpoint: true
+  save_predictions: true
+  save_videos: true     # tạo video tóm tắt nếu tìm thấy video gốc
+  max_videos_per_fold: 2
+
+hydra:
+  output_subdir: null   # không để Hydra tự tạo thư mục .hydra
+  run:
+    dir: .
+  sweep:
+    dir: outputs/_multirun/${now:%Y-%m-%d_%H-%M-%S}   # chỉ chứa multirun.yaml của đợt chạy
+    subdir: .
+  job:
+    chdir: false        # giữ nguyên thư mục chạy; thư mục kết quả do RunManager tạo

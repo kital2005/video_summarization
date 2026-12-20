@@ -1,0 +1,9 @@
+# Chủ sở hữu: thành viên B
+name: summe
+h5_path: datasets/summe/eccv16_dataset_summe_google_pool5.h5
+video_dir: datasets/summe/video
+split_file: null
+feature_type: googlenet
+feature_dim: 1024
+eval_metric: max
+cache: true

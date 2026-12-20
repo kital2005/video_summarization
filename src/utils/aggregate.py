@@ -1,0 +1,83 @@
+"""Tổng hợp mọi metrics.json trong outputs/ thành bảng CSV và Markdown."""
+import json
+
+import pandas as pd
+
+from .paths import resolve_path
+
+
+def collect_runs(root) -> pd.DataFrame:
+    root = resolve_path(root)
+    rows = []
+    for mpath in sorted(root.glob("*/*/run_*/metrics.json")):
+        try:
+            with open(mpath, "r", encoding="utf-8") as f:
+                m = json.load(f)
+        except Exception:
+            continue
+        tr = m.get("train", {})
+        rows.append(
+            {
+                "run": str(mpath.parent.relative_to(root)),
+                "dataset": m.get("dataset"),
+                "model": m.get("model"),
+                "model_params": ", ".join(f"{k}={v}" for k, v in sorted(m.get("model_params", {}).items())),
+                "lr": tr.get("lr"),
+                "batch_size": tr.get("batch_size"),
+                "epochs": tr.get("epochs"),
+                "seed": m.get("seed"),
+                "folds": len(m.get("folds_run", [])),
+                "f1": m.get("f1"),
+                "spearman": m.get("spearman"),
+                "kendall": m.get("kendall"),
+                "train_time_sec": m.get("train_time_sec"),
+                "inference_time_sec": m.get("inference_time_sec"),
+                "num_params": m.get("num_params"),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def _md_table(df: pd.DataFrame) -> str:
+    cols = list(df.columns)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "|".join(["---"] * len(cols)) + "|"]
+    for _, r in df.iterrows():
+        lines.append("| " + " | ".join(str(r[c]) for c in cols) + " |")
+    return "\n".join(lines)
+
+
+def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
+    root = resolve_path(root)
+    df = collect_runs(root)
+    if df.empty:
+        return df
+    df.to_csv(root / "summary_runs.csv", index=False)
+
+    keys = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "folds"]
+    g = df.groupby(keys, dropna=False)
+    table = g.agg(
+        runs=("run", "count"),
+        f1_mean=("f1", "mean"),
+        f1_std=("f1", "std"),
+        spearman=("spearman", "mean"),
+        kendall=("kendall", "mean"),
+        train_time_sec=("train_time_sec", "mean"),
+        num_params=("num_params", "first"),
+    ).reset_index()
+    table["F1 (%)"] = table.apply(
+        lambda r: f"{r.f1_mean*100:.2f}" + (f" ± {r.f1_std*100:.2f}" if r.runs > 1 and r.f1_std == r.f1_std else ""),
+        axis=1,
+    )
+    table["Spearman"] = table["spearman"].map(lambda v: f"{v:.4f}")
+    table["Kendall"] = table["kendall"].map(lambda v: f"{v:.4f}")
+    table["Thời gian train (s)"] = table["train_time_sec"].map(lambda v: f"{v:.1f}")
+    out = table[
+        ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "runs",
+         "F1 (%)", "Spearman", "Kendall", "Thời gian train (s)", "num_params"]
+    ]
+    out.to_csv(root / "summary.csv", index=False)
+    md = _md_table(out)
+    (root / "summary.md").write_text(md + "\n", encoding="utf-8")
+    if verbose:
+        print("\nBảng tổng hợp (outputs/summary.md):\n" + md + "\n")
+    return out
