@@ -1,4 +1,3 @@
-
 # Khung thực nghiệm tóm tắt VIDEO (Bài 1)
 
 Khung chương trình mô-đun để chạy và so sánh các mô hình tóm tắt video trên SumMe và TVSum,
@@ -70,7 +69,8 @@ python main.py dataset=tvsum model=mlp
 python main.py --multirun dataset=tvsum model=baseline train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
 ```
 
-Các tham số thường dùng: `dataset`, `model`, `seed`, `device`, `train.lr`, `train.epochs`,
+Các tham số thường dùng: `dataset`, `model`, `modality` (hiện chỉ `video`; `text` và `video_text`
+báo lỗi "chưa triển khai"), `seed`, `device`, `train.lr`, `train.epochs`,
 `train.batch_size`, `train.optimizer`, `train.loss`, `evaluation.budget` (mặc định 0.15),
 `evaluation.folds`, `evaluation.fold` (-1 = chạy tất cả fold), `output.save_videos`.
 Xem đầy đủ trong `configs/default.yaml`. `train.batch_size` là số video cho mỗi lần cập nhật
@@ -131,6 +131,8 @@ repo khác thay vì sửa môi trường quá một ngày.
   `text_features` trong `src/data/dataset.py` và dùng nó trong model.
 - `src/features/text_encoder.py` là chỗ để cài đặt bộ mã hóa văn bản (ví dụ RoBERTa).
 - Không đặt cứng đầu vào model là `(T, 1024)`; luôn lấy `input_dim` từ dữ liệu.
+- Tham số CLI `modality` đã có sẵn (`video`, `text`, `video_text`). Khi bổ sung nhánh TEXT, thêm
+  `video_text` vào `SUPPORTED_MODALITIES` trong `src/experiment.py`; giá trị được ghi vào `metrics.json`.
 
 ## 9. Đã kiểm tra
 
@@ -138,6 +140,3 @@ Khung được chạy thử trên dữ liệu giả cùng định dạng h5: bas
 đổi model (`baseline` sang `mlp`), `--multirun`, tạo video tóm tắt mở được, bảng tổng hợp tự động.
 Chưa chạy trên dữ liệu TVSum/SumMe thật và chưa tích hợp repo baseline công bố; hai việc này
 thuộc phần của B (tải dữ liệu, chạy trên dữ liệu thật) và C (chọn và đưa repo vào khung).
-=======
-# video_summarization
-

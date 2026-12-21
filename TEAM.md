@@ -73,4 +73,6 @@ huấn luyện, so sánh kết quả.
 
 - Họp 10 phút cuối mỗi ngày; mỗi người cập nhật nhật ký trong tài liệu phân công trước khi họp.
 - Review chéo: A duyệt PR của B, B duyệt PR của C, C duyệt PR của A.
-- Ngày 24/12 tích hợp; 26/12 viết báo cáo; gửi email cho cô trước 27/12.
+- Lịch chi tiết từng ngày nằm trong tài liệu phân công (link trong nhóm chat). Mốc 1 ngày 23/12:
+  tích hợp vào `main`. Mốc 2 ngày 25/12: đóng băng code, tag `v1.0-rc`. Ngày 27/12: tổng hợp,
+  rà soát và nộp cho cô.
