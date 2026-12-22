@@ -73,7 +73,7 @@ Không dùng DSNet, không phải đổi repo.
 | Khởi tạo trọng số | xavier (gain sqrt 2), bias 0.1 | mặc định PyTorch | Đã đặt trong `__init__` của model |
 | Seed | 12345 | 42 | Khác, ghi nhận |
 | Cộng dồn gradient | Cộng tổng gradient của các video, rồi clip | Chia loss cho batch_size (trung bình), rồi clip | Khác tác dụng của clip; ghi nhận |
-| Nhãn | gtscore trong h5, không chuẩn hóa trong code | min-max từng video | Cần kiểm tra ngày 23/12 |
+| Nhãn | gtscore trong h5, không chuẩn hóa trong code | min-max từng video | Đã kiểm tra 22/12: ở 5 video đầu của TVSum, gtscore lớn nhất 0.525 đến 0.70 (không phải 1.0), nên khung kéo giãn nhãn khác repo gốc; nếu F1 lệch thì thử tắt chuẩn hóa |
 | Chọn epoch | Chọn theo loss huấn luyện (`choose_best_epoch.py`) | Epoch cuối | Khác; có thể làm F1 lệch |
 | Số bước cập nhật mỗi epoch | int(số video train / batch_size) | Gom đủ batch_size video rồi cập nhật | Với khoảng 40 video train và batch 40: 1 bước mỗi epoch, giống nhau |
 
