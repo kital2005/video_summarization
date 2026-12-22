@@ -110,7 +110,7 @@ cấu hình) và `outputs/summary_runs.csv` (từng lần chạy) được cập
 `python scripts/aggregate_results.py`.
 
 Các cột của bảng: `Model`, `Dataset`, `F1 (%)`, `Spearman`, `Kendall` (đúng mẫu của đề), `Coverage (%)`,
-rồi số lần chạy (`runs`, nhiều lần cùng cấu hình thì hiện trung bình ± độ lệch chuẩn) và các tham số
+`Budget (%)` (ngân sách tóm tắt; các lần chạy khác ngân sách nằm ở dòng riêng), rồi số lần chạy (`runs`, nhiều lần cùng cấu hình thì hiện trung bình ± độ lệch chuẩn) và các tham số
 cấu hình. `Coverage` là tỷ lệ độ dài video tóm tắt so với video gốc (trung bình các fold), dùng để
 kiểm tra tóm tắt có tuân thủ ngân sách `evaluation.budget`. Vì chọn phân đoạn bằng knapsack nên coverage
 nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage xấp xỉ 12–15%). Giá trị này cũng nằm trong
