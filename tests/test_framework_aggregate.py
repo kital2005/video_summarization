@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.utils.aggregate import aggregate, collect_runs  # noqa: E402
 
 
-def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256):
+def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256, coverage=None, per_fold=None):
     d = root / dataset / model / run_id
     d.mkdir(parents=True)
     metrics = {
@@ -26,6 +26,10 @@ def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256):
         "inference_time_sec": 0.5,
         "num_params": 1000,
     }
+    if coverage is not None:
+        metrics["coverage"] = coverage
+    if per_fold is not None:
+        metrics["per_fold"] = per_fold
     (d / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
 
 
@@ -53,3 +57,25 @@ def test_aggregate_writes_files_and_groups_same_config(tmp_path):
 
 def test_aggregate_on_empty_folder_does_not_crash(tmp_path):
     assert aggregate(tmp_path, verbose=False).empty
+
+
+def test_table_starts_with_columns_of_the_assignment_template(tmp_path):
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50, coverage=0.15)
+    table = aggregate(tmp_path, verbose=False)
+    assert list(table.columns[:6]) == ["Model", "Dataset", "F1 (%)", "Spearman", "Kendall", "Coverage (%)"]
+    assert table["Coverage (%)"].iloc[0] == "15.0"
+    assert "Coverage (%)" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+
+
+def test_coverage_falls_back_to_per_fold_for_old_runs(tmp_path):
+    # kết quả cũ chưa có trường coverage: lấy trung bình summary_ratio của các fold
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50,
+              per_fold=[{"summary_ratio": 0.14}, {"summary_ratio": 0.16}])
+    df = collect_runs(tmp_path)
+    assert abs(df["coverage"].iloc[0] - 0.15) < 1e-9
+
+
+def test_missing_coverage_shows_dash_instead_of_crashing(tmp_path):
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50)  # không có coverage, không có per_fold
+    table = aggregate(tmp_path, verbose=False)
+    assert table["Coverage (%)"].iloc[0] == "-"

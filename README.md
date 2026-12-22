@@ -17,14 +17,27 @@ nhưng đã chừa sẵn chỗ cho nhánh TEXT ở các bài sau.
 
 ## 2. Cài đặt
 
+Yêu cầu: Python 3.10 – 3.12 (khuyến nghị 3.11 hoặc 3.12), Git.
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Git Bash trên Windows: source .venv/Scripts/activate
+                                   # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest tests -q          # 6 test, chạy vài giây
+python -m pytest tests -q          # chạy khoảng 30 giây, kết quả đúng: tất cả test passed
 ```
 
-Cài PyTorch theo hướng dẫn trên pytorch.org nếu muốn dùng GPU.
+Cài PyTorch theo hướng dẫn trên pytorch.org nếu muốn dùng GPU. Bản CPU (cài sẵn cùng `requirements.txt`)
+đủ để chạy khung và dữ liệu giả.
+
+Lỗi thường gặp trên Windows:
+
+- `Python was not found`: chưa cài Python hoặc quên tick "Add python.exe to PATH" khi cài. Cài lại từ
+  python.org rồi mở lại terminal.
+- `ImportError: DLL load failed while importing _C` khi `import torch`, kèm dòng "Microsoft Visual C++
+  Redistributable is not installed": cài bản x64 tại https://aka.ms/vs/17/release/vc_redist.x64.exe rồi
+  mở lại terminal.
+- Không nên để dự án trong thư mục đồng bộ OneDrive (đường dẫn có dấu, file bị khóa khi đồng bộ).
 
 ## 3. Chuẩn bị dữ liệu
 
@@ -92,9 +105,16 @@ outputs/<dataset>/<model>/run_001/
 └── log.txt
 ```
 
-Sau mỗi lần chạy, `outputs/summary.md` và `outputs/summary.csv` (bảng gộp theo dataset, model,
+Sau mỗi lần chạy, `outputs/summary.md` và `outputs/summary.csv` (bảng gộp theo model, dataset,
 cấu hình) và `outputs/summary_runs.csv` (từng lần chạy) được cập nhật tự động. Cập nhật thủ công:
 `python scripts/aggregate_results.py`.
+
+Các cột của bảng: `Model`, `Dataset`, `F1 (%)`, `Spearman`, `Kendall` (đúng mẫu của đề), `Coverage (%)`,
+rồi số lần chạy (`runs`, nhiều lần cùng cấu hình thì hiện trung bình ± độ lệch chuẩn) và các tham số
+cấu hình. `Coverage` là tỷ lệ độ dài video tóm tắt so với video gốc (trung bình các fold), dùng để
+kiểm tra tóm tắt có tuân thủ ngân sách `evaluation.budget`. Vì chọn phân đoạn bằng knapsack nên coverage
+nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage xấp xỉ 12–15%). Giá trị này cũng nằm trong
+`metrics.json` (trường `coverage`).
 
 ## 6. Giao thức đánh giá
 

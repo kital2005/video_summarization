@@ -137,7 +137,8 @@ def run_experiment(cfg) -> dict:
             trainer.save_checkpoint(run.path(f"checkpoint_fold{f}.pth"))
 
     overall = {
-        m: float(np.nanmean([p[m] for p in per_fold])) for m in ("f1", "spearman", "kendall")
+        m: float(np.nanmean([p[m] for p in per_fold]))
+        for m in ("f1", "spearman", "kendall", "summary_ratio")
     }
     f1_std = float(np.nanstd([p["f1"] for p in per_fold]))
 
@@ -157,6 +158,8 @@ def run_experiment(cfg) -> dict:
         "f1_std": f1_std,
         "spearman": overall["spearman"],
         "kendall": overall["kendall"],
+        # coverage: tỷ lệ độ dài video tóm tắt / video gốc (nên xấp xỉ evaluation.budget)
+        "coverage": overall["summary_ratio"],
         "per_fold": per_fold,
         "train_time_sec": train_time,
         "inference_time_sec": infer_time,
@@ -171,6 +174,7 @@ def run_experiment(cfg) -> dict:
     logger.info(
         f"KẾT QUẢ ({cfg.dataset.name}/{cfg.model.name}): F1={overall['f1']*100:.2f} ± {f1_std*100:.2f}  "
         f"Spearman={overall['spearman']:.4f}  Kendall={overall['kendall']:.4f}  "
+        f"Coverage={overall['summary_ratio']*100:.1f}%  "
         f"train={train_time:.1f}s  params={num_params}"
     )
     return metrics
