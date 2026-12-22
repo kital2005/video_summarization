@@ -1,0 +1,9 @@
+# Chủ sở hữu: thành viên C
+# PGL-SUM (repo gốc: https://github.com/e-apostolidis/PGL-SUM). Giá trị mặc định lấy từ configs.py của repo gốc.
+# Các khóa phải trùng tên tham số của PGLSum.__init__ trong src/models/pgl_sum.py.
+name: pgl_sum
+num_segments: 4
+heads: 8
+fusion: add
+pos_enc: absolute
+init_type: xavier

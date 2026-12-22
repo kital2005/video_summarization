@@ -43,3 +43,40 @@ python evaluation/choose_best_epoch.py Summaries/PGL-SUM/exp1 TVSum
 
 ## Việc tiếp theo
 Bọc phần mô hình vào src/models/pgl_sum.py theo giao diện chung (đầu vào (B, T, D), đầu ra (B, T)).
+
+
+## Chốt repo (22/12/2026)
+
+Chốt PGL-SUM làm repo baseline chính: đã chạy được bản gốc trên TVSum (F1 nguyên bản 59.86).
+Không dùng DSNet, không phải đổi repo.
+
+## Bọc model vào khung
+
+- File: `src/models/pgl_sum.py` (đăng ký `@register_model("pgl_sum")`), cấu hình `configs/model/pgl_sum.yaml`,
+  test `tests/test_models_pgl_sum.py`.
+- Phần mô hình giữ nguyên từ `model/layers/attention.py` và `model/layers/summarizer.py`. Chỉ sửa: gộp import,
+  bỏ qua đoạn rỗng khi video quá ngắn, thêm lớp bọc `PGLSum` (đầu vào (B, T, D), đầu ra (B, T)).
+- `input_dim` lấy từ dữ liệu. Ràng buộc: `input_dim` chia hết cho `heads`, và `input_dim // num_segments` chia hết cho 4.
+- Khởi tạo trọng số (xavier, bias 0.1) lấy từ `Solver.init_weights` của repo gốc, đặt trong `__init__` của model.
+
+## Đối chiếu cách huấn luyện: repo gốc (solver.py, configs.py) và khung
+
+| Mục | Repo gốc | Khung (mặc định) | Cách khớp / ghi chú |
+|---|---|---|---|
+| Optimizer | Adam | adam | Giống |
+| Learning rate | 5e-5 | 1e-4 | `train.lr=5e-5` |
+| Weight decay | 1e-5 (`l2_req`) | 0 | `train.weight_decay=1e-5` |
+| Loss | MSELoss (dự đoán so với gtscore) | mse | Giống |
+| Số epoch | 200 | 100 | `train.epochs=200` |
+| Batch (số video mỗi lần cập nhật) | 40 (TVSum) | 8 | `train.batch_size=40` |
+| Grad clip | 5.0 | 5.0 | Giống |
+| Khởi tạo trọng số | xavier (gain sqrt 2), bias 0.1 | mặc định PyTorch | Đã đặt trong `__init__` của model |
+| Seed | 12345 | 42 | Khác, ghi nhận |
+| Cộng dồn gradient | Cộng tổng gradient của các video, rồi clip | Chia loss cho batch_size (trung bình), rồi clip | Khác tác dụng của clip; ghi nhận |
+| Nhãn | gtscore trong h5, không chuẩn hóa trong code | min-max từng video | Cần kiểm tra ngày 23/12 |
+| Chọn epoch | Chọn theo loss huấn luyện (`choose_best_epoch.py`) | Epoch cuối | Khác; có thể làm F1 lệch |
+| Số bước cập nhật mỗi epoch | int(số video train / batch_size) | Gom đủ batch_size video rồi cập nhật | Với khoảng 40 video train và batch 40: 1 bước mỗi epoch, giống nhau |
+
+Lệnh dự kiến khi chạy TVSum fold 0 với cấu hình gần repo gốc (ngày 23/12):
+
+    python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 evaluation.fold=0
