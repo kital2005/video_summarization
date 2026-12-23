@@ -160,3 +160,5 @@ Khung được chạy thử trên dữ liệu giả cùng định dạng h5: bas
 đổi model (`baseline` sang `mlp`), `--multirun`, tạo video tóm tắt mở được, bảng tổng hợp tự động.
 Chưa chạy trên dữ liệu TVSum/SumMe thật và chưa tích hợp repo baseline công bố; hai việc này
 thuộc phần của B (tải dữ liệu, chạy trên dữ liệu thật) và C (chọn và đưa repo vào khung).
+
+Lưu ý: Hydra 1.3 lỗi trên Python 3.14, hãy dùng Python 3.10 – 3.12.
