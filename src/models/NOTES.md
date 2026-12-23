@@ -80,3 +80,16 @@ Không dùng DSNet, không phải đổi repo.
 Lệnh dự kiến khi chạy TVSum fold 0 với cấu hình gần repo gốc (ngày 23/12):
 
     python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 evaluation.fold=0
+
+## So sánh F1 TVSum, split 0
+| Cấu hình | F1 |
+|---|---|
+| Repo gốc, epoch chọn theo loss | 59.86 |
+| Repo gốc, epoch cuối | 59.86 |
+| Khung, fold 0, epoch cuối, seed 42 | 56.49 |
+
+Khung: Spearman 0.3878, Kendall 0.2736, train 1829.7 s (CPU).
+Lệch 3.37 điểm. Nguyên nhân có thể: khác seed (42 và 12345), chỉ có 10 video test,
+khác cách tính (chưa kiểm chứng riêng từng yếu tố).
+Spearman, Kendall cao hơn nhiều so với README repo gốc (0.206, 0.157), có thể do
+khác cách tính, chưa so trực tiếp được.
