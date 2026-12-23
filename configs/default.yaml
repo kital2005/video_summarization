@@ -12,6 +12,7 @@ defaults:
   - override hydra/hydra_logging: disabled
 
 seed: 42
+modality: video         # video | text | video_text (Bài 1 chỉ hỗ trợ video)
 device: auto            # auto | cpu | cuda
 
 train:

@@ -8,16 +8,22 @@ from omegaconf import OmegaConf
 from .paths import resolve_path
 
 
-def _json_default(o):
-    if isinstance(o, (np.integer,)):
-        return int(o)
-    if isinstance(o, (np.floating,)):
-        return None if np.isnan(o) else float(o)
+def _clean(o):
+    """Đổi về kiểu JSON thuần: numpy -> số Python, NaN/inf -> None (JSON hợp lệ, mọi công cụ đọc được)."""
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
     if isinstance(o, np.ndarray):
-        return o.tolist()
+        return _clean(o.tolist())
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, (float, np.floating)):
+        f = float(o)
+        return f if np.isfinite(f) else None
     if isinstance(o, Path):
         return str(o)
-    raise TypeError(f"Không chuyển được sang JSON: {type(o)}")
+    return o
 
 
 class RunManager:
@@ -50,4 +56,4 @@ class RunManager:
 
     def save_json(self, name: str, obj) -> None:
         with open(self.path(name), "w", encoding="utf-8") as f:
-            json.dump(obj, f, indent=2, ensure_ascii=False, default=_json_default)
+            json.dump(_clean(obj), f, indent=2, ensure_ascii=False, allow_nan=False)
