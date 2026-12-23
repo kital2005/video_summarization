@@ -20,7 +20,7 @@ mkdir -p "$ROOT"
   echo "date:    $(date '+%Y-%m-%d %H:%M:%S')"
   echo "commit:  $(git rev-parse HEAD 2>/dev/null || echo unknown)"
   echo "version: $(git describe --tags --always --dirty 2>/dev/null || echo unknown)"
-  echo "dataset=$DS epochs=$EP multirun_epochs=$MULTI_EP"
+  echo "dataset=$DS epochs=$EP multirun_epochs=$MULTI_EP pgl_epochs=${PGL_EP:-200} pgl_seeds=${PGL_SEEDS:-42}"
 } > "$ROOT/official_run_info.txt"
 cat "$ROOT/official_run_info.txt"
 
@@ -43,8 +43,14 @@ python main.py --multirun dataset="$DS" output.root="$ROOT/multirun_fold0" model
   train.epochs=$MULTI_EP train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
 
 # 6) Model từ repo công bố, chỉ chạy khi nhánh C đã được gộp
+# Tham số gần repo gốc PGL-SUM (xem src/models/NOTES.md). Rất chậm trên CPU:
+# mặc định chỉ 1 seed, muốn 3 seed thì đặt PGL_SEEDS="42 43 44".
+PGL_EP=${PGL_EP:-200}
+PGL_SEEDS=${PGL_SEEDS:-42}
 if python -c "import sys; from src.models import list_models; sys.exit(0 if 'pgl_sum' in list_models() else 1)"; then
-  for SEED in 42 43 44; do run model=pgl_sum seed=$SEED train.epochs=$EP; done
+  for SEED in $PGL_SEEDS; do
+    run model=pgl_sum seed=$SEED train.epochs=$PGL_EP train.lr=5e-5 train.weight_decay=1e-5 train.batch_size=40
+  done
 else
   echo "Chưa có model pgl_sum, bỏ qua bước 6."
 fi
