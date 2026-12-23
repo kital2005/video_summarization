@@ -25,7 +25,8 @@ python evaluation/choose_best_epoch.py Summaries/PGL-SUM/exp1 TVSum
 - F1: 59.86 (epoch được chọn theo loss huấn luyện: [179])
 - Thời gian huấn luyện: 1 giờ 1 phút 10 giây cho 200 epoch (CPU, khoảng 18 giây mỗi epoch)
 - Tham chiếu README của tác giả (TVSum): Spearman 0.206, Kendall 0.157, 9.44 triệu tham số.
-  README không ghi F1; F1 tham chiếu lấy từ bài báo [điền số sau khi đối chiếu].
+- Tham chiếu README của tác giả (TVSum): Spearman 0.206, Kendall 0.157, 9.44 triệu tham số.
+  README không ghi F1; chưa đối chiếu F1 với bài báo.
 
 ## Lỗi gặp và cách xử lý
 1. Python 3.8.10 không còn trên nguồn chính: cài bằng winget, chạy song song với 3.10.
@@ -81,7 +82,8 @@ Lệnh dự kiến khi chạy TVSum fold 0 với cấu hình gần repo gốc (n
 
     python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 evaluation.fold=0
 
-## So sánh F1 TVSum, split 0
+
+## 23/12/2026 So sánh F1 TVSum, split 0
 | Cấu hình | F1 |
 |---|---|
 | Repo gốc, epoch chọn theo loss | 59.86 |
