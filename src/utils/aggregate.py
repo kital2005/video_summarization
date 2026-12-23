@@ -16,6 +16,10 @@ def collect_runs(root) -> pd.DataFrame:
         except Exception:
             continue
         tr = m.get("train", {})
+        coverage = m.get("coverage")
+        if coverage is None:  # kết quả cũ chưa có trường coverage: tính từ các fold
+            ratios = [f.get("summary_ratio") for f in m.get("per_fold", []) if f.get("summary_ratio") is not None]
+            coverage = sum(ratios) / len(ratios) if ratios else None
         rows.append(
             {
                 "run": str(mpath.parent.relative_to(root)),
@@ -25,11 +29,14 @@ def collect_runs(root) -> pd.DataFrame:
                 "lr": tr.get("lr"),
                 "batch_size": tr.get("batch_size"),
                 "epochs": tr.get("epochs"),
+                "modality": m.get("modality", "video"),
+                "budget": (m.get("evaluation") or {}).get("budget"),
                 "seed": m.get("seed"),
                 "folds": len(m.get("folds_run", [])),
                 "f1": m.get("f1"),
                 "spearman": m.get("spearman"),
                 "kendall": m.get("kendall"),
+                "coverage": coverage,
                 "train_time_sec": m.get("train_time_sec"),
                 "inference_time_sec": m.get("inference_time_sec"),
                 "num_params": m.get("num_params"),
@@ -53,7 +60,9 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
         return df
     df.to_csv(root / "summary_runs.csv", index=False)
 
-    keys = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "folds"]
+    # Chỉ gộp các lần chạy cùng cấu hình (khác seed thì gộp để tính trung bình ± độ lệch chuẩn);
+    # khác ngân sách hoặc modality là thí nghiệm khác nên không được gộp chung.
+    keys = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "folds", "budget", "modality"]
     g = df.groupby(keys, dropna=False)
     table = g.agg(
         runs=("run", "count"),
@@ -61,6 +70,7 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
         f1_std=("f1", "std"),
         spearman=("spearman", "mean"),
         kendall=("kendall", "mean"),
+        coverage=("coverage", "mean"),
         train_time_sec=("train_time_sec", "mean"),
         num_params=("num_params", "first"),
     ).reset_index()
@@ -70,10 +80,14 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
     )
     table["Spearman"] = table["spearman"].map(lambda v: f"{v:.4f}")
     table["Kendall"] = table["kendall"].map(lambda v: f"{v:.4f}")
+    table["Coverage (%)"] = table["coverage"].map(lambda v: "-" if v != v else f"{v*100:.1f}")
+    table["Budget (%)"] = table["budget"].map(lambda v: "-" if v != v else f"{v*100:.0f}")
     table["Thời gian train (s)"] = table["train_time_sec"].map(lambda v: f"{v:.1f}")
+    table = table.rename(columns={"model": "Model", "dataset": "Dataset"})
+    # Ba cột đầu theo mẫu bảng của đề (Model, Dataset, F1, Spearman, Kendall) + Coverage; sau đó là cấu hình
     out = table[
-        ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "runs",
-         "F1 (%)", "Spearman", "Kendall", "Thời gian train (s)", "num_params"]
+        ["Model", "Dataset", "F1 (%)", "Spearman", "Kendall", "Coverage (%)",
+         "Budget (%)", "runs", "model_params", "lr", "batch_size", "epochs", "Thời gian train (s)", "num_params"]
     ]
     out.to_csv(root / "summary.csv", index=False)
     md = _md_table(out)

@@ -1,4 +1,3 @@
-
 # Khung thực nghiệm tóm tắt VIDEO (Bài 1)
 
 Khung chương trình mô-đun để chạy và so sánh các mô hình tóm tắt video trên SumMe và TVSum,
@@ -18,14 +17,27 @@ nhưng đã chừa sẵn chỗ cho nhánh TEXT ở các bài sau.
 
 ## 2. Cài đặt
 
+Yêu cầu: Python 3.10 – 3.12 (khuyến nghị 3.11 hoặc 3.12), Git.
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate          # Git Bash trên Windows: source .venv/Scripts/activate
+                                   # PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m pytest tests -q          # 6 test, chạy vài giây
+python -m pytest tests -q          # chạy khoảng 30 giây, kết quả đúng: tất cả test passed
 ```
 
-Cài PyTorch theo hướng dẫn trên pytorch.org nếu muốn dùng GPU.
+Cài PyTorch theo hướng dẫn trên pytorch.org nếu muốn dùng GPU. Bản CPU (cài sẵn cùng `requirements.txt`)
+đủ để chạy khung và dữ liệu giả.
+
+Lỗi thường gặp trên Windows:
+
+- `Python was not found`: chưa cài Python hoặc quên tick "Add python.exe to PATH" khi cài. Cài lại từ
+  python.org rồi mở lại terminal.
+- `ImportError: DLL load failed while importing _C` khi `import torch`, kèm dòng "Microsoft Visual C++
+  Redistributable is not installed": cài bản x64 tại https://aka.ms/vs/17/release/vc_redist.x64.exe rồi
+  mở lại terminal.
+- Không nên để dự án trong thư mục đồng bộ OneDrive (đường dẫn có dấu, file bị khóa khi đồng bộ).
 
 ## 3. Chuẩn bị dữ liệu
 
@@ -70,7 +82,8 @@ python main.py dataset=tvsum model=mlp
 python main.py --multirun dataset=tvsum model=baseline train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
 ```
 
-Các tham số thường dùng: `dataset`, `model`, `seed`, `device`, `train.lr`, `train.epochs`,
+Các tham số thường dùng: `dataset`, `model`, `modality` (hiện chỉ `video`; `text` và `video_text`
+báo lỗi "chưa triển khai"), `seed`, `device`, `train.lr`, `train.epochs`,
 `train.batch_size`, `train.optimizer`, `train.loss`, `evaluation.budget` (mặc định 0.15),
 `evaluation.folds`, `evaluation.fold` (-1 = chạy tất cả fold), `output.save_videos`.
 Xem đầy đủ trong `configs/default.yaml`. `train.batch_size` là số video cho mỗi lần cập nhật
@@ -92,9 +105,16 @@ outputs/<dataset>/<model>/run_001/
 └── log.txt
 ```
 
-Sau mỗi lần chạy, `outputs/summary.md` và `outputs/summary.csv` (bảng gộp theo dataset, model,
+Sau mỗi lần chạy, `outputs/summary.md` và `outputs/summary.csv` (bảng gộp theo model, dataset,
 cấu hình) và `outputs/summary_runs.csv` (từng lần chạy) được cập nhật tự động. Cập nhật thủ công:
 `python scripts/aggregate_results.py`.
+
+Các cột của bảng: `Model`, `Dataset`, `F1 (%)`, `Spearman`, `Kendall` (đúng mẫu của đề), `Coverage (%)`,
+`Budget (%)` (ngân sách tóm tắt; các lần chạy khác ngân sách nằm ở dòng riêng), rồi số lần chạy (`runs`, nhiều lần cùng cấu hình thì hiện trung bình ± độ lệch chuẩn) và các tham số
+cấu hình. `Coverage` là tỷ lệ độ dài video tóm tắt so với video gốc (trung bình các fold), dùng để
+kiểm tra tóm tắt có tuân thủ ngân sách `evaluation.budget`. Vì chọn phân đoạn bằng knapsack nên coverage
+nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage xấp xỉ 12–15%). Giá trị này cũng nằm trong
+`metrics.json` (trường `coverage`).
 
 ## 6. Giao thức đánh giá
 
@@ -131,6 +151,8 @@ repo khác thay vì sửa môi trường quá một ngày.
   `text_features` trong `src/data/dataset.py` và dùng nó trong model.
 - `src/features/text_encoder.py` là chỗ để cài đặt bộ mã hóa văn bản (ví dụ RoBERTa).
 - Không đặt cứng đầu vào model là `(T, 1024)`; luôn lấy `input_dim` từ dữ liệu.
+- Tham số CLI `modality` đã có sẵn (`video`, `text`, `video_text`). Khi bổ sung nhánh TEXT, thêm
+  `video_text` vào `SUPPORTED_MODALITIES` trong `src/experiment.py`; giá trị được ghi vào `metrics.json`.
 
 ## 9. Đã kiểm tra
 
@@ -138,6 +160,5 @@ Khung được chạy thử trên dữ liệu giả cùng định dạng h5: bas
 đổi model (`baseline` sang `mlp`), `--multirun`, tạo video tóm tắt mở được, bảng tổng hợp tự động.
 Chưa chạy trên dữ liệu TVSum/SumMe thật và chưa tích hợp repo baseline công bố; hai việc này
 thuộc phần của B (tải dữ liệu, chạy trên dữ liệu thật) và C (chọn và đưa repo vào khung).
-=======
-# video_summarization
 
+Lưu ý: Hydra 1.3 lỗi trên Python 3.14, hãy dùng Python 3.10 – 3.12.

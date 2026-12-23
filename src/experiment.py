@@ -36,7 +36,26 @@ def _data_version(h5_path) -> dict:
     return {"file": h5_path.name, "size_bytes": h5_path.stat().st_size, "md5_head": md5.hexdigest()}
 
 
+KNOWN_MODALITIES = ("video", "text", "video_text")
+SUPPORTED_MODALITIES = ("video",)  # thêm "video_text" khi có nhánh TEXT
+
+
+def check_modality(modality: str) -> None:
+    """Dừng sớm, trước khi tạo thư mục run, nếu modality sai hoặc chưa được hỗ trợ."""
+    if modality not in KNOWN_MODALITIES:
+        raise ValueError(
+            f"modality='{modality}' không hợp lệ. Chọn một trong: {', '.join(KNOWN_MODALITIES)}"
+        )
+    if modality not in SUPPORTED_MODALITIES:
+        raise NotImplementedError(
+            f"modality='{modality}' chưa được triển khai trong Bài 1 "
+            f"(hiện chỉ hỗ trợ: {', '.join(SUPPORTED_MODALITIES)}). "
+            "Nhánh TEXT sẽ bổ sung ở các bài sau, xem README mục 8."
+        )
+
+
 def run_experiment(cfg) -> dict:
+    check_modality(str(cfg.modality))
     run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name)
     logger = get_logger("vsum", run.path("log.txt"))
     run.save_config(cfg)
@@ -118,7 +137,8 @@ def run_experiment(cfg) -> dict:
             trainer.save_checkpoint(run.path(f"checkpoint_fold{f}.pth"))
 
     overall = {
-        m: float(np.nanmean([p[m] for p in per_fold])) for m in ("f1", "spearman", "kendall")
+        m: float(np.nanmean([p[m] for p in per_fold]))
+        for m in ("f1", "spearman", "kendall", "summary_ratio")
     }
     f1_std = float(np.nanstd([p["f1"] for p in per_fold]))
 
@@ -129,6 +149,7 @@ def run_experiment(cfg) -> dict:
         "dataset_version": _data_version(h5_path),
         "model": cfg.model.name,
         "model_params": {k_: v for k_, v in model_cfg.items() if k_ != "name"},
+        "modality": str(cfg.modality),
         "seed": int(cfg.seed),
         "train": OmegaConf.to_container(cfg.train, resolve=True),
         "evaluation": OmegaConf.to_container(cfg.evaluation, resolve=True),
@@ -137,6 +158,8 @@ def run_experiment(cfg) -> dict:
         "f1_std": f1_std,
         "spearman": overall["spearman"],
         "kendall": overall["kendall"],
+        # coverage: tỷ lệ độ dài video tóm tắt / video gốc (nên xấp xỉ evaluation.budget)
+        "coverage": overall["summary_ratio"],
         "per_fold": per_fold,
         "train_time_sec": train_time,
         "inference_time_sec": infer_time,
@@ -151,6 +174,7 @@ def run_experiment(cfg) -> dict:
     logger.info(
         f"KẾT QUẢ ({cfg.dataset.name}/{cfg.model.name}): F1={overall['f1']*100:.2f} ± {f1_std*100:.2f}  "
         f"Spearman={overall['spearman']:.4f}  Kendall={overall['kendall']:.4f}  "
+        f"Coverage={overall['summary_ratio']*100:.1f}%  "
         f"train={train_time:.1f}s  params={num_params}"
     )
     return metrics
