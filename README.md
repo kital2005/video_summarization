@@ -41,18 +41,17 @@ Lỗi thường gặp trên Windows:
 
 ## 3. Chuẩn bị dữ liệu
 
-Khung đọc file h5 đặc trưng GoogLeNet (pool5, 2 fps) theo định dạng phổ biến của các repo tóm tắt
-video công bố (mỗi video là một group `video_1`, `video_2`, ... gồm `features`, `gtscore`,
-`change_points`, `n_frames`, `n_frame_per_seg`, `picks`, `user_summary`, `video_name`).
+Khung đọc file h5 đặc trưng GoogLeNet (pool5, lấy mẫu mỗi 15 khung) theo định dạng phổ biến: mỗi video
+là một group `video_1`, `video_2`, ... gồm `features`, `gtscore`, `change_points`, `n_frames`,
+`n_frame_per_seg`, `picks`, `user_summary` (`video_name` có thể không có, như TVSum).
 
-```
-datasets/tvsum/eccv16_dataset_tvsum_google_pool5.h5
-datasets/tvsum/video/<video_name>.mp4        # tùy chọn, dùng để tạo video tóm tắt
-datasets/summe/eccv16_dataset_summe_google_pool5.h5
-```
+1. Lấy `eccv16_dataset_tvsum_google_pool5.h5` (trong `data/TVSum` của https://github.com/mpalaourg/PGL-SUM,
+   nén .rar) và chép vào `datasets/tvsum/`.
+2. (Tùy chọn, để tạo video tóm tắt) Tải `tvsum50_ver_1_1.tgz` theo https://github.com/yalesong/tvsum,
+   chép 50 file mp4 vào `datasets/tvsum/video/`, rồi chạy `python src/data/map_videos.py` để đổi tên
+   theo khóa h5. Chi tiết: `datasets/tvsum/README.md`.
 
-Đường dẫn có thể đổi trong `configs/dataset/*.yaml` hoặc ghi đè bằng
-`dataset.h5_path=... dataset.video_dir=...`. Chưa có dữ liệu thật thì kiểm tra khung bằng dữ liệu giả:
+File h5 và video không đưa lên git. Chưa có dữ liệu thật thì kiểm tra khung bằng dữ liệu giả:
 
 ```bash
 python scripts/make_dummy_data.py     # tạo datasets/dummy/ (h5 + video nhỏ)
@@ -129,16 +128,15 @@ nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage x�
 
 ## 6. Giao thức đánh giá
 
-- 5-fold chia theo video. Cách chia được lưu một lần vào
-  `datasets/<tên>/splits_5fold_seed42.json` rồi dùng lại, nên mọi model so sánh trên cùng fold.
-  Có thể dùng file split của repo khác qua `dataset.split_file=...` (chấp nhận khóa `train/test`
-  hoặc `train_keys/test_keys`).
-- Tóm tắt: điểm theo phân đoạn -> nội suy về frame -> knapsack với ngân sách 15% độ dài video.
+- 5-fold chia theo video (mỗi video được kiểm tra đúng một lần), seed 42. Cách chia lưu ở
+  `datasets/tvsum/splits_5fold_seed42.json` và dùng chung cho mọi model.
+- `tvsum_splits.json` (5 lần chia ngẫu nhiên của PGL-SUM, không phải 5-fold) chỉ dùng khi đối chiếu với repo gốc:
+  `dataset.split_file=datasets/tvsum/tvsum_splits.json`.
+- Tóm tắt: điểm khung lấy mẫu -> gán cho các khung gốc -> điểm đoạn -> knapsack tối đa 15% độ dài.
 - F1: so với tóm tắt của từng người xem; TVSum lấy trung bình, SumMe lấy giá trị lớn nhất
   (`dataset.eval_metric`).
-- Spearman, Kendall: giữa điểm dự đoán và `gtscore` trong file h5 (chỉ có điểm trung bình của
-  người xem). Nếu cần tính theo từng người như bài báo gốc, phải đọc thêm điểm gốc của TVSum.
-- Không chọn epoch hay siêu tham số dựa trên fold kiểm tra; huấn luyện đủ số epoch rồi đánh giá.
+- Spearman, Kendall: giữa điểm dự đoán và `gtscore` (điểm trung bình của người xem).
+- Không chọn epoch hay siêu tham số dựa trên tập test; huấn luyện đủ số epoch rồi đánh giá.
 
 ## 7. Thêm model mới (không sửa luồng dữ liệu và đánh giá)
 
