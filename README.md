@@ -80,7 +80,18 @@ python main.py dataset=tvsum model=mlp
 
 # 5. Nhiều cấu hình một lần
 python main.py --multirun dataset=tvsum model=baseline train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
+
+# 6. Model từ repo công bố (PGL-SUM), tham số gần repo gốc; rất chậm trên CPU
+python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40
 ```
+
+Chạy trọn bộ thí nghiệm trong một lệnh (kết quả ở `outputs/official/`, ghi kèm mã commit):
+
+```bash
+bash experiments/run_official.sh
+```
+
+Trên laptop CPU kịch bản này mất khoảng 7–8 giờ, riêng PGL-SUM gần 4 giờ. Kết quả đã chạy: `docs/results.md`.
 
 Các tham số thường dùng: `dataset`, `model`, `modality` (hiện chỉ `video`; `text` và `video_text`
 báo lỗi "chưa triển khai"), `seed`, `device`, `train.lr`, `train.epochs`,
@@ -156,9 +167,9 @@ repo khác thay vì sửa môi trường quá một ngày.
 
 ## 9. Đã kiểm tra
 
-Khung được chạy thử trên dữ liệu giả cùng định dạng h5: baseline 5-fold, đổi tham số CLI,
-đổi model (`baseline` sang `mlp`), `--multirun`, tạo video tóm tắt mở được, bảng tổng hợp tự động.
-Chưa chạy trên dữ liệu TVSum/SumMe thật và chưa tích hợp repo baseline công bố; hai việc này
-thuộc phần của B (tải dữ liệu, chạy trên dữ liệu thật) và C (chọn và đưa repo vào khung).
+- Dữ liệu giả: kiểm thử tự động, đổi tham số CLI, đổi model, `--multirun`, tạo video tóm tắt mở được.
+- TVSum thật (đặc trưng GoogLeNet, 5-fold): `baseline`, `mlp`, `pgl_sum`; số liệu ở `docs/results.md`.
+- Chưa chạy trên SumMe.
 
-Lưu ý: Hydra 1.3 lỗi trên Python 3.14, hãy dùng Python 3.10 – 3.12.
+Lưu ý: Hydra 1.3 lỗi trên Python 3.14, hãy dùng Python 3.10 – 3.12. Trên Windows, khi chuyển log ra file
+(`| tee`), đặt `export PYTHONUTF8=1` để in được tiếng Việt.
