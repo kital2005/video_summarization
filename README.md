@@ -9,7 +9,7 @@ nhưng đã chừa sẵn chỗ cho nhánh TEXT ở các bài sau.
 | Thư mục / file | Nội dung | Phụ trách |
 | --- | --- | --- |
 | `main.py`, `configs/default.yaml`, `src/experiment.py` | CLI Hydra, vòng chạy một thí nghiệm | A |
-| `src/utils/` | seed, logger, tạo thư mục `run_xxx`, tổng hợp kết quả | A |
+| `src/utils/` | seed, logger, tạo thư mục kết quả, tổng hợp kết quả | A |
 | `experiments/`, `outputs/`, `scripts/` | kịch bản chạy, kết quả, công cụ phụ | A |
 | `configs/dataset/`, `datasets/`, `src/data/` | đọc h5, chia 5-fold theo video | B |
 | `src/evaluation/` | F1, Spearman, Kendall, knapsack, tạo video tóm tắt | B |
@@ -105,10 +105,20 @@ trọng số (cộng dồn gradient), vì mỗi video có độ dài khác nhau.
 
 ## 5. Kết quả mỗi lần chạy
 
-Mỗi lần chạy tạo một thư mục riêng, không ghi đè lần trước:
+Mỗi lần chạy tạo một thư mục riêng, không ghi đè lần trước. Tên thư mục gồm dataset, model, số
+epoch, seed, các tham số `train.*`/`model.*`/`evaluation.*` đã đổi trên dòng lệnh và ngày giờ chạy:
 
 ```
-outputs/<dataset>/<model>/run_001/
+python main.py dataset=summe model=baseline train.epochs=40 seed=42
+  -> outputs/summe/baseline/summe_baseline_ep40_s42_1224_1210/
+python main.py train.lr=0.0005 train.batch_size=4
+  -> outputs/tvsum/baseline/tvsum_baseline_ep100_s42_lr0.0005_bs4_1224_1215/
+```
+
+Trùng tên trong cùng một phút thì thêm hậu tố `_2`, `_3`.
+
+```
+outputs/<dataset>/<model>/<dataset>_<model>_ep<epochs>_s<seed>[_tham số đã đổi]_<MMDD>_<HHMM>/
 ├── config.yaml            # cấu hình đầy đủ đã dùng
 ├── metrics.json           # F1, Spearman, Kendall (trung bình và từng fold), thời gian, số tham số,
 │                          # phiên bản dữ liệu, seed, lr, batch size, epochs

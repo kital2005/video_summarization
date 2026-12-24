@@ -8,6 +8,7 @@ import time
 
 import numpy as np
 import torch
+from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
 from .data.dataset import VideoSummDataset
@@ -18,7 +19,7 @@ from .models import build_model
 from .training.trainer import Trainer
 from .utils.logger import get_logger
 from .utils.paths import resolve_path
-from .utils.run_manager import RunManager
+from .utils.run_manager import RunManager, build_run_name
 from .utils.seed import set_seed
 
 
@@ -56,7 +57,9 @@ def check_modality(modality: str) -> None:
 
 def run_experiment(cfg) -> dict:
     check_modality(str(cfg.modality))
-    run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name)
+    overrides = list(HydraConfig.get().overrides.task) if HydraConfig.initialized() else []
+    run_name = build_run_name(cfg.dataset.name, cfg.model.name, cfg.train.epochs, cfg.seed, overrides)
+    run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name, run_name)
     logger = get_logger("vsum", run.path("log.txt"))
     run.save_config(cfg)
     logger.info(f"Thư mục kết quả: {run.run_dir}")

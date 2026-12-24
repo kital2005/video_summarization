@@ -1,39 +1,40 @@
 """Kiểm thử quản lý thư mục kết quả (thành viên A): python -m pytest tests -q"""
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.utils.run_manager import RunManager  # noqa: E402
+from src.utils.run_manager import RunManager, build_run_name  # noqa: E402
+
+
+def test_run_name_matches_supervisor_example():
+    name = build_run_name("summe", "baseline", 40, 42,
+                          ["dataset=summe", "model=baseline", "train.epochs=40", "seed=42"],
+                          now=datetime(2026, 12, 24, 12, 10))
+    assert name == "summe_baseline_ep40_s42_1224_1210"
+
+
+def test_run_name_includes_changed_params():
+    name = build_run_name("tvsum", "baseline", 50, 42,
+                          ["train.lr=0.0005", "train.batch_size=4", "model.hidden_dim=128",
+                           "evaluation.fold=0", "output.root=outputs/x"],
+                          now=datetime(2026, 12, 24, 9, 5))
+    assert name == "tvsum_baseline_ep50_s42_lr0.0005_bs4_h128_fold0_1224_0905"
 
 
 def test_runs_never_overwrite_each_other(tmp_path):
-    runs = [RunManager(tmp_path, "tvsum", "baseline") for _ in range(3)]
-    assert [r.run_id for r in runs] == ["run_001", "run_002", "run_003"]
-    assert len({r.run_dir for r in runs}) == 3
+    runs = [RunManager(tmp_path, "tvsum", "baseline", "same_name") for _ in range(3)]
+    assert [r.run_id for r in runs] == ["same_name", "same_name_2", "same_name_3"]
     assert all(r.run_dir.is_dir() for r in runs)
-
-
-def test_each_dataset_and_model_has_its_own_counter(tmp_path):
-    a = RunManager(tmp_path, "tvsum", "baseline")
-    b = RunManager(tmp_path, "tvsum", "mlp")
-    c = RunManager(tmp_path, "summe", "baseline")
-    assert a.run_id == b.run_id == c.run_id == "run_001"
-    assert a.run_dir.parent != b.run_dir.parent
-    assert a.run_dir.parent != c.run_dir.parent
-    assert a.run_dir.parent == tmp_path / "tvsum" / "baseline"
-
-
-def test_counter_continues_after_existing_runs(tmp_path):
-    (tmp_path / "tvsum" / "baseline" / "run_007").mkdir(parents=True)
-    assert RunManager(tmp_path, "tvsum", "baseline").run_id == "run_008"
+    assert runs[0].run_dir.parent == tmp_path / "tvsum" / "baseline"
 
 
 def test_save_json_handles_numpy_and_nan(tmp_path):
-    run = RunManager(tmp_path, "tvsum", "baseline")
+    run = RunManager(tmp_path, "tvsum", "baseline", "r")
     run.save_json(
         "metrics.json",
         {"f1": np.float32(0.5), "n": np.int64(3), "pred": np.array([0.1, 0.2]), "bad": np.float64("nan")},
