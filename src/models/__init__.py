@@ -4,3 +4,4 @@ from .model_factory import MODEL_REGISTRY, build_model, list_models, register_mo
 from . import baseline  # noqa: F401
 
 from . import pgl_sum  # noqa: F401
+from . import linear  # noqa: F401

@@ -1,0 +1,3 @@
+# Model thêm để chứng minh thay model không phải sửa luồng khác (nhánh test/add-linear-model).
+name: linear
+dropout: 0.0
