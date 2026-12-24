@@ -9,7 +9,7 @@ from .paths import resolve_path
 def collect_runs(root) -> pd.DataFrame:
     root = resolve_path(root)
     rows = []
-    for mpath in sorted(root.glob("*/*/run_*/metrics.json")):
+    for mpath in sorted(root.glob("*/*/*/metrics.json")):
         try:
             with open(mpath, "r", encoding="utf-8") as f:
                 m = json.load(f)
