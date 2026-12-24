@@ -51,4 +51,4 @@ hidden 256, 100 epoch, CPU. Lệnh: `python main.py dataset=tvsum output.max_vid
 
 ## 6. Video tóm tắt
 
-Mỗi fold tạo 3 video trong `summary_videos/` của lần chạy trên. Ngân sách 15%, coverage trung bình 14.8%. Video hiện chưa có âm thanh.
+Mỗi fold tạo 3 video trong `summary_videos/` của lần chạy trên. Ngân sách 15%, coverage trung bình 14.8%. Âm thanh của đúng các đoạn được chọn được ghép vào bằng ffmpeg (`imageio-ffmpeg`); video gốc không có tiếng thì bản tóm tắt cũng không có.

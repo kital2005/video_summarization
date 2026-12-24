@@ -1,7 +1,12 @@
 """Từ điểm quan trọng dự đoán tạo bản tóm tắt: nội suy về frame, chọn phân đoạn bằng knapsack."""
+import logging
+import shutil
+import subprocess
 from pathlib import Path
 
 import numpy as np
+
+logger = logging.getLogger(__name__)
 
 
 def knapsack(values, weights, capacity: int) -> list:
@@ -62,6 +67,45 @@ def find_video_file(video_dir, video_name: str):
     return None
 
 
+def selected_intervals(frame_summary, fps: float) -> list:
+    """Các khoảng thời gian (giây) liên tiếp được chọn vào bản tóm tắt."""
+    mask = np.concatenate([[0], np.asarray(frame_summary, dtype=np.int8), [0]])
+    edges = np.flatnonzero(np.diff(mask))
+    return [(s / fps, e / fps) for s, e in zip(edges[::2], edges[1::2])]
+
+
+def add_audio(video_path, summary_path, frame_summary, fps: float) -> bool:
+    """Ghép âm thanh của các đoạn được chọn vào video tóm tắt (ffmpeg).
+
+    Trả về False và giữ video không tiếng nếu thiếu ffmpeg hoặc video gốc không có âm thanh.
+    """
+    intervals = selected_intervals(frame_summary, fps)
+    try:
+        import imageio_ffmpeg
+
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, RuntimeError):
+        ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None or not intervals:
+        logger.warning("Không ghép được âm thanh (thiếu ffmpeg hoặc bản tóm tắt rỗng)")
+        return False
+
+    parts = [f"[1:a:0]atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS[a{i}]" for i, (s, e) in enumerate(intervals)]
+    labels = "".join(f"[a{i}]" for i in range(len(intervals)))
+    graph = ";".join(parts) + f";{labels}concat=n={len(intervals)}:v=0:a=1[a]"
+    summary_path = Path(summary_path)
+    tmp = summary_path.with_name(summary_path.stem + "_audio.mp4")
+    cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(summary_path), "-i", str(video_path),
+           "-filter_complex", graph, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", str(tmp)]
+    result = subprocess.run(cmd, capture_output=True)
+    if result.returncode != 0:
+        tmp.unlink(missing_ok=True)
+        logger.warning(f"Không ghép được âm thanh cho {summary_path.name} (video gốc có thể không có tiếng)")
+        return False
+    tmp.replace(summary_path)
+    return True
+
+
 def write_summary_video(video_path, frame_summary, out_path) -> int:
     """Ghi video tóm tắt từ video gốc. Trả về số frame đã ghi."""
     import cv2
@@ -86,4 +130,5 @@ def write_summary_video(video_path, frame_summary, out_path) -> int:
         idx += 1
     cap.release()
     writer.release()
+    add_audio(video_path, out_path, frame_summary[:idx], fps)
     return written
