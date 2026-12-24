@@ -1,19 +1,132 @@
 # Mô hình và huấn luyện
 
+> Chủ sở hữu: thành viên C. Các chỗ `[ĐIỀN: ...]` cần thay bằng số liệu thật trước khi nộp.
+
 ## 1. Mô hình baseline: PGL-SUM
-(Mô tả ngắn: attention toàn cục và cục bộ theo đoạn, mã hóa vị trí, fusion "add", hồi quy ra điểm [0,1]. Nguồn, commit, giấy phép.)
+
+PGL-SUM (Apostolidis, Balaouras, Mezaris, Patras, "Combining Global and Local Attention with Positional
+Encoding for Video Summarization", IEEE ISM 2021) là mô hình tóm tắt video có giám sát: nhận đặc trưng thị giác
+của từng đoạn video (GoogLeNet pool5, 1024 chiều) và dự đoán độ quan trọng của từng đoạn trong khoảng [0, 1].
+
+Kiến trúc (theo mã nguồn của tác giả):
+
+1. **Attention toàn cục**: 8 đầu, tính quan hệ giữa mọi cặp đoạn trong video, cộng mã hóa vị trí tuyệt đối (hàm sin/cos).
+2. **Attention cục bộ**: video được chia thành 4 đoạn liên tiếp, mỗi đoạn có attention riêng (4 đầu); kết quả
+   được chuẩn hóa L2 rồi hợp nhất với đầu ra toàn cục bằng phép cộng (fusion "add").
+3. **Phần hồi quy**: cộng residual, dropout 0.5, LayerNorm, rồi hai lớp tuyến tính (1024 → 1024 → 1) với ReLU,
+   dropout, LayerNorm và sigmoid để ra điểm quan trọng.
+
+Mô hình có 9.443.329 tham số trong khung (README của tác giả ghi 9.44 triệu).
+
+**Nguồn và giấy phép.** Mã lấy từ https://github.com/e-apostolidis/PGL-SUM, commit `81d0d6d`. Giấy phép chỉ cho học thuật,
+phi thương mại; thông báo bản quyền được giữ ở đầu file `src/models/pgl_sum.py`.
+
+**Cách đưa vào khung.** Phần mô hình giữ nguyên; chỉ thêm lớp bọc `PGLSum` (đăng ký `@register_model("pgl_sum")`)
+nhận đầu vào `(B, T, D)` và trả `(B, T)`, `input_dim` lấy từ dữ liệu, khởi tạo trọng số xavier đặt trong `__init__`.
+Hai thay đổi nhỏ khác: gộp các import vào một file, và bỏ qua đoạn rỗng khi video quá ngắn. Xem `src/models/NOTES.md`.
+
+**Hai model so sánh có sẵn trong khung** (cùng giao diện, đăng ký trong `src/models/baseline.py`):
+
+- `mlp`: hai lớp tuyến tính (D → 256 → 1) với ReLU và dropout 0.2, chấm điểm từng đoạn độc lập, không dùng thông tin
+  các đoạn lân cận (262.657 tham số khi D = 1024).
+- `baseline`: BiLSTM một lớp (hidden 256) cộng lớp đầu ra hai tầng [ĐIỀN: số tham số trên TVSum, lấy từ summary.md].
 
 ## 2. Cấu hình huấn luyện
-(Bảng: optimizer, lr, weight decay, epochs, batch size, loss, clip, khởi tạo, seed, fold.)
+
+Cả ba model dùng **cùng** cấu hình để so sánh công bằng (lấy theo repo gốc của PGL-SUM):
+
+| Tham số | Giá trị |
+|---|---|
+| Dữ liệu | TVSum (50 video), đặc trưng GoogLeNet pool5 1024 chiều |
+| Giao thức | 5-fold theo video; file split chung `datasets/tvsum/tvsum_splits.json` (giống split của repo gốc) |
+| Optimizer | Adam |
+| Learning rate | 5e-5 |
+| Weight decay | 1e-5 |
+| Số epoch | 200 |
+| Batch size | 40 video mỗi lần cập nhật (cộng dồn gradient) |
+| Loss | MSE giữa điểm dự đoán và điểm gtscore (kéo giãn min-max từng video) |
+| Gradient clip | 5.0 |
+| Khởi tạo | pgl_sum: xavier (gain căn 2), bias 0.1; mlp, baseline: mặc định PyTorch |
+| Seed | 42, 43, 44 |
+| Ngân sách tóm tắt | 15% độ dài video (chọn đoạn bằng knapsack) |
+| Epoch dùng để đánh giá | Epoch cuối (không chọn epoch) |
+| Thiết bị | CPU |
 
 ## 3. Kết quả
-(Bảng 5-fold: model, F1 trung bình ± độ lệch, Spearman, Kendall, thời gian train, số tham số; dán từ outputs/summary.md.)
+
+TVSum, 5-fold theo video, trung bình trên các fold; với nhiều seed thì lấy trung bình giữa các seed và ghi độ lệch chuẩn giữa các seed.
+
+| Model | Seed | F1 (%) | Spearman | Kendall | Coverage (%) | Số tham số |
+|---|---|---|---|---|---|---|
+| mlp | [ĐIỀN: 42, 43, 44] | [ĐIỀN: trung bình ± độ lệch] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | 262.657 |
+| baseline | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] |
+| pgl_sum | 42, 43, 44 | 58.15 ± 0.46 | 0.4030 | 0.2832 | 14.9 | 9.443.329 |
+
+(Hàng mlp tạm thời, lấy từ lần chạy một seed: F1 60.17, Spearman 0.3798, Kendall 0.2601, coverage 14.8.
+Thay bằng số trung bình 3 seed khi có.)
+
+Ngân sách tóm tắt là 15%, coverage của các model đều thấp hơn 15%.
+
+Spearman và Kendall được tính theo định nghĩa của nhóm: [ĐIỀN: chép 1 đến 2 câu từ `docs/data_and_evaluation.md`
+(tính với điểm trung bình hay với từng người xem)].
+
+Thời gian huấn luyện (CPU): [ĐIỀN: sau khi xác định cột "Thời gian train" trong summary.md là tổng hay trung bình mỗi run].
 
 ## 4. So sánh
-(pgl_sum so với mlp và baseline, cùng split và seed; so với số công bố và F1 repo gốc.)
+
+**Giữa các model (cùng split, cùng seed, cùng cấu hình).**
+
+- [ĐIỀN sau khi có số 3 seed của mlp] Dự kiến: `mlp` (không dùng quan hệ giữa các đoạn) có F1 xấp xỉ hoặc cao hơn `pgl_sum`
+  khoảng 2 điểm, trong khi `pgl_sum` cao hơn về Spearman và Kendall. Độ lệch chuẩn giữa các seed của `pgl_sum` là 0.46.
+- `pgl_sum` có số tham số gấp khoảng 36 lần `mlp` và thời gian huấn luyện lâu hơn nhiều.
+- Giả thuyết (chưa kiểm chứng): với khoảng 40 video huấn luyện mỗi fold, mô hình lớn khó cho lợi thế rõ rệt về F1;
+  F1 trên mỗi fold chỉ dựa trên 10 video kiểm tra nên dao động mạnh.
+
+**Với repo gốc.**
+
+| | F1 (%) |
+|---|---|
+| Repo gốc, TVSum split 0, epoch chọn theo loss huấn luyện | 59.86 |
+| Repo gốc, TVSum split 0, epoch cuối | [ĐIỀN: số từ f_scores.txt] |
+| Khung, split 0, seed 42, epoch cuối | 56.49 |
+| Khung, trung bình 5 fold, 3 seed | 58.15 ± 0.46 |
+| Số công bố cho TVSum (bài báo, theo trang tổng hợp kết quả) | 61.0 |
+
+Khung thấp hơn repo gốc 3.37 điểm ở split 0 và thấp hơn số công bố khoảng 2.9 điểm khi lấy trung bình. Nguyên nhân có thể
+gồm: khung dùng epoch cuối còn repo gốc chọn epoch theo loss huấn luyện; seed khác (42 so với 12345); cách cộng dồn
+gradient và chuẩn hóa nhãn khác (mục 5). Số 61.0 cần đối chiếu với bài báo để biết thuộc chế độ chọn epoch nào.
+
+Spearman và Kendall của khung (0.40 và 0.28) chưa so trực tiếp với 0.206 và 0.157 trong README của tác giả,
+vì chưa xác nhận hai bên tính cùng một cách.
 
 ## 5. Khác biệt so với repo gốc và hạn chế
-(Bảng khác biệt trong NOTES.md; lưu ý cấu hình trong đề chỉ là minh họa, không phải siêu tham số tối ưu.)
+
+| Mục | Repo gốc | Khung |
+|---|---|---|
+| Cộng dồn gradient | Cộng tổng gradient của các video rồi clip | Chia loss cho batch size (trung bình) rồi clip |
+| Nhãn | gtscore nguyên bản (lớn nhất khoảng 0.5 đến 0.7 ở các video đã kiểm tra) | Kéo giãn min-max từng video về [0, 1] |
+| Chọn epoch | Theo loss huấn luyện | Epoch cuối |
+| Seed | 12345 | 42, 43, 44 |
+| Đánh giá | Mỗi epoch, bằng script riêng | Sau khi huấn luyện xong, trong khung |
+
+Hạn chế:
+
+- Chỉ dùng một bộ dữ liệu (TVSum), 3 seed; mỗi fold chỉ có 10 video kiểm tra nên kết quả dao động.
+- Chạy trên CPU; thời gian huấn luyện không so sánh được với GPU của tác giả.
+- Cả ba model dùng chung siêu tham số của repo gốc PGL-SUM, không tối ưu riêng cho `mlp` và `baseline`.
+- Cấu hình YAML minh họa trong đề của cô (lr 0.0001, 100 epoch, hidden_dim 256...) chỉ là ví dụ, không phải
+  siêu tham số tối ưu; nhóm không dùng chúng làm cấu hình chính thức.
 
 ## 6. Tái lập
-(Các lệnh đã chạy, tên file split, seed, commit.)
+
+Môi trường: Windows, Python 3.10.11, PyTorch 2.14.1 (CPU). Commit đã chạy: `[ĐIỀN: git rev-parse --short HEAD]`.
+
+```
+python main.py --multirun dataset=tvsum model=pgl_sum seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
+python main.py --multirun dataset=tvsum model=mlp seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
+python main.py --multirun dataset=tvsum model=baseline seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
+python scripts/aggregate_results.py
+```
+
+Kết quả nằm trong `outputs/tvsum/<model>/run_xxx/` (config.yaml, metrics.json, log.txt, predictions.npz) và bảng tổng hợp
+`outputs/summary.md`, `outputs/summary.csv`. Thư mục `outputs/` không đưa lên git (để trên ổ chung).
