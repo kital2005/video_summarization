@@ -51,7 +51,11 @@ là một group `video_1`, `video_2`, ... gồm `features`, `gtscore`, `change_p
    chép 50 file mp4 vào `datasets/tvsum/video/`, rồi chạy `python src/data/map_videos.py` để đổi tên
    theo khóa h5. Chi tiết: `datasets/tvsum/README.md`.
 
-File h5 và video không đưa lên git. Chưa có dữ liệu thật thì kiểm tra khung bằng dữ liệu giả:
+File h5 và video không đưa lên git. SumMe: chép `eccv16_dataset_summe_google_pool5.h5` (trong `data/SumMe` của PGL-SUM) vào `datasets/summe/`;
+để tạo video tóm tắt, tải https://data.vision.ee.ethz.ch/cvl/SumMe/SumMe.zip và chép 25 file mp4 vào
+`datasets/summe/video/` (giữ nguyên tên). Chạy: `python main.py dataset=summe`.
+
+Chưa có dữ liệu thật thì kiểm tra khung bằng dữ liệu giả:
 
 ```bash
 python scripts/make_dummy_data.py     # tạo datasets/dummy/ (h5 + video nhỏ)

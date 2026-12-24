@@ -3,7 +3,7 @@
 ## 1. Dữ liệu
 
 - TVSum: 50 video YouTube thuộc 10 thể loại (5 video mỗi loại), mỗi video có 20 người chấm điểm quan trọng (thang 1–5) cho từng đoạn 2 giây.
-- SumMe: 25 video, mỗi video có ít nhất 15 người tự tạo bản tóm tắt. Nhóm chưa chạy thử nghiệm trên SumMe.
+- SumMe: 25 video, mỗi video có ít nhất 15 người tự tạo bản tóm tắt.
 - Trong file h5 TVSum: 2 500–19 406 khung mỗi video, 167–1 294 khung được lấy mẫu (mỗi 15 khung), 17–130 đoạn.
 - Mỗi video gồm: `features`, `picks`, `change_points` (phân đoạn), `gtscore` (nhãn trung bình), `user_summary` (tóm tắt tham chiếu của 20 người).
 - Đặc trưng: `eccv16_dataset_tvsum_google_pool5.h5` (GoogLeNet pool5, 1024 chiều, khoảng 2 khung/giây), lấy từ repo PGL-SUM.
@@ -52,3 +52,14 @@ hidden 256, 100 epoch, CPU. Lệnh: `python main.py dataset=tvsum output.max_vid
 ## 6. Video tóm tắt
 
 Mỗi fold tạo 3 video trong `summary_videos/` của lần chạy trên. Ngân sách 15%, coverage trung bình 14.8%. Âm thanh của đúng các đoạn được chọn được ghép vào bằng ffmpeg (`imageio-ffmpeg`); video gốc không có tiếng thì bản tóm tắt cũng không có.
+
+## 7. SumMe
+
+- 25 video; file `eccv16_dataset_summe_google_pool5.h5` (repo PGL-SUM) có sẵn `video_name` nên không cần ánh xạ. Video gốc từ `SumMe.zip` (ETH Zurich).
+- Chia 5-fold theo video (`datasets/summe/splits_5fold_seed42.json`). F1 lấy người xem khớp nhất (`max`), nên không so trực tiếp với F1 của TVSum.
+
+| F1 (%) | Spearman | Kendall | Coverage (%) | Thời gian train (s) | Số tham số |
+|---|---|---|---|---|---|
+| 42.72 ± 5.48 | -0.0956 | -0.0662 | 14.6 | 259.7 | 2 757 121 |
+
+Baseline, hidden 256, 100 epoch, CPU. Lệnh: `python main.py dataset=summe`. Spearman và Kendall âm nhẹ: thứ hạng dự đoán không khớp với `gtscore`; nhóm chưa phân tích nguyên nhân.
