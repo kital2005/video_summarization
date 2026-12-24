@@ -29,7 +29,11 @@ Hai thay đổi nhỏ khác: gộp các import vào một file, và bỏ qua đo
 
 - `mlp`: hai lớp tuyến tính (D → 256 → 1) với ReLU và dropout 0.2, chấm điểm từng đoạn độc lập, không dùng thông tin
   các đoạn lân cận (262.657 tham số khi D = 1024).
-- `baseline`: BiLSTM một lớp (hidden 256) cộng lớp đầu ra hai tầng [ĐIỀN: số tham số trên TVSum, lấy từ summary.md].
+- `baseline`: BiLSTM một lớp (hidden 256) cộng lớp đầu ra hai tầng; xử lý chuỗi đoạn theo thứ tự thời gian
+  (2.757.121 tham số khi D = 1024).
+
+Trong báo cáo, "baseline" gồm hai lớp: mô hình đã công bố (PGL-SUM) và hai mô hình nhẹ của khung (`baseline` BiLSTM, `mlp`)
+dùng làm mốc so sánh.
 
 ## 2. Cấu hình huấn luyện
 
@@ -54,33 +58,36 @@ Cả ba model dùng **cùng** cấu hình để so sánh công bằng (lấy the
 
 ## 3. Kết quả
 
-TVSum, 5-fold theo video, trung bình trên các fold; với nhiều seed thì lấy trung bình giữa các seed và ghi độ lệch chuẩn giữa các seed.
+TVSum, 5-fold theo video, 3 seed (42, 43, 44), cùng file split, cùng cấu hình huấn luyện (mục 2). F1, Spearman, Kendall
+là trung bình 5 fold rồi trung bình 3 seed; "±" là độ lệch chuẩn của F1 giữa các seed.
 
-| Model | Seed | F1 (%) | Spearman | Kendall | Coverage (%) | Số tham số |
+| Model | F1 (%) | Spearman | Kendall | Coverage (%) | Số tham số | Thời gian huấn luyện (s mỗi run) |
 |---|---|---|---|---|---|---|
-| mlp | [ĐIỀN: 42, 43, 44] | [ĐIỀN: trung bình ± độ lệch] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | 262.657 |
-| baseline | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] | [ĐIỀN] |
-| pgl_sum | 42, 43, 44 | 58.15 ± 0.46 | 0.4030 | 0.2832 | 14.9 | 9.443.329 |
+| baseline (BiLSTM) | 61.66 ± 0.77 | 0.4800 | 0.3385 | 14.8 | 2.757.121 | 2187.7 |
+| mlp | 60.32 ± 0.18 | 0.3789 | 0.2600 | 14.8 | 262.657 | 96.8 |
+| pgl_sum | 58.15 ± 0.46 | 0.4030 | 0.2832 | 14.9 | 9.443.329 | 4198.7 |
 
-(Hàng mlp tạm thời, lấy từ lần chạy một seed: F1 60.17, Spearman 0.3798, Kendall 0.2601, coverage 14.8.
-Thay bằng số trung bình 3 seed khi có.)
+Ngân sách tóm tắt là 15%; coverage của cả ba model đều thấp hơn 15%.
 
-Ngân sách tóm tắt là 15%, coverage của các model đều thấp hơn 15%.
+Thời gian huấn luyện là trung bình mỗi run (gồm 5 fold) trên CPU laptop; không so sánh được với GPU của tác giả.
 
 Spearman và Kendall được tính theo định nghĩa của nhóm: [ĐIỀN: chép 1 đến 2 câu từ `docs/data_and_evaluation.md`
 (tính với điểm trung bình hay với từng người xem)].
-
-Thời gian huấn luyện (CPU): [ĐIỀN: sau khi xác định cột "Thời gian train" trong summary.md là tổng hay trung bình mỗi run].
 
 ## 4. So sánh
 
 **Giữa các model (cùng split, cùng seed, cùng cấu hình).**
 
-- [ĐIỀN sau khi có số 3 seed của mlp] Dự kiến: `mlp` (không dùng quan hệ giữa các đoạn) có F1 xấp xỉ hoặc cao hơn `pgl_sum`
-  khoảng 2 điểm, trong khi `pgl_sum` cao hơn về Spearman và Kendall. Độ lệch chuẩn giữa các seed của `pgl_sum` là 0.46.
-- `pgl_sum` có số tham số gấp khoảng 36 lần `mlp` và thời gian huấn luyện lâu hơn nhiều.
-- Giả thuyết (chưa kiểm chứng): với khoảng 40 video huấn luyện mỗi fold, mô hình lớn khó cho lợi thế rõ rệt về F1;
-  F1 trên mỗi fold chỉ dựa trên 10 video kiểm tra nên dao động mạnh.
+- Về F1: baseline (61.66) cao hơn mlp (60.32), và mlp cao hơn pgl_sum (58.15). Về Spearman và Kendall: baseline cao nhất,
+  tiếp theo là pgl_sum, cuối cùng là mlp.
+- Khoảng cách giữa pgl_sum và hai model còn lại (2.2 và 3.5 điểm F1) lớn hơn nhiều so với độ lệch giữa các seed (0.18 đến 0.77),
+  nên trong cấu hình này pgl_sum thấp hơn ổn định. Khoảng cách baseline và mlp (1.3 điểm) gần bằng độ lệch seed của baseline (0.77),
+  nên kết luận về hai model này kém chắc hơn.
+- Độ lệch chuẩn chỉ phản ánh dao động theo seed; cả ba seed dùng chung một cách chia 5 fold và mỗi fold chỉ có 10 video kiểm tra,
+  nên kết quả chưa nói được mức dao động khi đổi cách chia dữ liệu.
+- pgl_sum có số tham số gấp khoảng 36 lần mlp và 3.4 lần baseline, thời gian huấn luyện lâu nhất. Giả thuyết (chưa kiểm chứng):
+  với khoảng 40 video huấn luyện mỗi fold, mô hình lớn khó cho lợi thế rõ rệt, và khung dùng epoch cuối thay vì chọn epoch.
+  Kết quả này chỉ nói về thiết lập thực nghiệm của nhóm, không kết luận PGL-SUM kém hơn nói chung.
 
 **Với repo gốc.**
 
@@ -88,15 +95,17 @@ Thời gian huấn luyện (CPU): [ĐIỀN: sau khi xác định cột "Thời g
 |---|---|
 | Repo gốc, TVSum split 0, epoch chọn theo loss huấn luyện | 59.86 |
 | Repo gốc, TVSum split 0, epoch cuối | [ĐIỀN: số từ f_scores.txt] |
-| Khung, split 0, seed 42, epoch cuối | 56.49 |
-| Khung, trung bình 5 fold, 3 seed | 58.15 ± 0.46 |
-| Số công bố cho TVSum (bài báo, theo trang tổng hợp kết quả) | 61.0 |
+| Khung, pgl_sum, split 0, seed 42, epoch cuối | 56.49 |
+| Khung, pgl_sum, trung bình 5 fold, 3 seed | 58.15 ± 0.46 |
+| Số công bố của PGL-SUM cho TVSum (bài báo, theo trang tổng hợp kết quả) | 61.0 |
 
 Khung thấp hơn repo gốc 3.37 điểm ở split 0 và thấp hơn số công bố khoảng 2.9 điểm khi lấy trung bình. Nguyên nhân có thể
 gồm: khung dùng epoch cuối còn repo gốc chọn epoch theo loss huấn luyện; seed khác (42 so với 12345); cách cộng dồn
 gradient và chuẩn hóa nhãn khác (mục 5). Số 61.0 cần đối chiếu với bài báo để biết thuộc chế độ chọn epoch nào.
+Lưu ý: F1 của baseline BiLSTM trong khung (61.66) cao hơn số công bố của PGL-SUM, nhưng hai con số không so trực tiếp được
+(khác cách chọn epoch, khác seed, mỗi fold chỉ 10 video kiểm tra).
 
-Spearman và Kendall của khung (0.40 và 0.28) chưa so trực tiếp với 0.206 và 0.157 trong README của tác giả,
+Spearman và Kendall của khung chưa so trực tiếp với 0.206 và 0.157 trong README của tác giả,
 vì chưa xác nhận hai bên tính cùng một cách.
 
 ## 5. Khác biệt so với repo gốc và hạn chế
