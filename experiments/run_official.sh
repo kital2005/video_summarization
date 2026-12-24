@@ -3,6 +3,7 @@
 #   bash experiments/run_official.sh [dataset] [epochs] [epochs_multirun]
 # Mặc định: tvsum 100 30. Kết quả ghi vào outputs/official/ (đổi bằng biến ROOT).
 set -e
+export PYTHONUTF8=1   # Windows: in được tiếng Việt khi chuyển log ra file
 DS=${1:-tvsum}
 EP=${2:-100}
 MULTI_EP=${3:-30}
