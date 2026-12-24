@@ -25,7 +25,6 @@ python evaluation/choose_best_epoch.py Summaries/PGL-SUM/exp1 TVSum
 - F1: 59.86 (epoch được chọn theo loss huấn luyện: [179])
 - Thời gian huấn luyện: 1 giờ 1 phút 10 giây cho 200 epoch (CPU, khoảng 18 giây mỗi epoch)
 - Tham chiếu README của tác giả (TVSum): Spearman 0.206, Kendall 0.157, 9.44 triệu tham số.
-- Tham chiếu README của tác giả (TVSum): Spearman 0.206, Kendall 0.157, 9.44 triệu tham số.
   README không ghi F1; chưa đối chiếu F1 với bài báo.
 
 ## Lỗi gặp và cách xử lý
