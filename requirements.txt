@@ -8,3 +8,4 @@ omegaconf>=2.3
 opencv-python-headless
 tqdm
 pytest
+imageio-ffmpeg
