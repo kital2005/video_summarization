@@ -18,7 +18,8 @@ def test_pgl_sum_registered():
 def test_pgl_sum_output_shape_and_range(dim):
     model = build_model({"name": "pgl_sum"}, input_dim=dim)
     model.eval()
-    out = model(torch.randn(2, 60, dim))
+    with torch.no_grad():
+        out = model(torch.randn(2, 60, dim))
     assert out.shape == (2, 60)
     assert float(out.min()) >= 0.0 and float(out.max()) <= 1.0
 

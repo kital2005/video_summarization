@@ -154,18 +154,32 @@ nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage x�
 
 ## 7. Thêm model mới (không sửa luồng dữ liệu và đánh giá)
 
+Chỉ cần thêm file trong `src/models/` và `configs/model/`; không sửa `src/data/` hay `src/evaluation/`.
+Ví dụ thật: `src/models/linear.py` (model nhỏ, 22 dòng) và `src/models/pgl_sum.py` (model từ repo công bố).
+
 1. Sao chép `src/models/_template.py` thành `src/models/ten_model.py`, đổi tên lớp.
 2. Giữ đúng giao diện: `__init__(self, input_dim, **params)` và
    `forward(self, visual_features, text_features=None)` với đầu vào `(B, T, D)`, đầu ra `(B, T)`
-   trong [0, 1]; gắn decorator `@register_model("ten_model")`.
-3. Thêm `from . import ten_model  # noqa` vào `src/models/__init__.py`.
-4. Tạo `configs/model/ten_model.yaml` với `name: ten_model` và các siêu tham số.
-5. Chạy `python main.py dataset=tvsum model=ten_model`.
+   trong [0, 1]; gắn decorator `@register_model("ten_model")`. `input_dim` do khung truyền vào từ dữ liệu,
+   không đặt cứng 1024.
+3. Thêm `from . import ten_model  # noqa: F401` vào cuối `src/models/__init__.py` (nhớ xuống dòng ở cuối file).
+4. Tạo `configs/model/ten_model.yaml` với `name: ten_model` và các siêu tham số; tên khóa phải trùng tên
+   tham số của `__init__`.
+5. Chạy thử trên dữ liệu giả: `python main.py dataset=dummy model=ten_model train.epochs=2`, rồi chạy
+   `python main.py dataset=tvsum model=ten_model` (cần có dữ liệu TVSum, xem mục 3). Nên viết thêm
+   `tests/test_models_ten_model.py` kiểm tra hình dạng đầu ra, tham khảo `tests/test_models_pgl_sum.py`.
+6. Kiểm tra không đụng luồng khác: `git diff --stat main` chỉ được liệt kê file trong `src/models/`,
+   `configs/model/` và test.
 
-Với repo công bố (VASNet, DR-DSN, SUM-GAN, ...): dán model của repo vào file mới, bọc theo giao
-diện trên. Nếu repo có cách huấn luyện riêng (ví dụ học tăng cường), viết thêm một trainer trong
-`src/training/` và chọn qua cấu hình. Nếu repo khó cài hoặc phụ thuộc thư viện quá cũ, đổi sang
-repo khác thay vì sửa môi trường quá một ngày.
+Với repo công bố (VASNet, DR-DSN, SUM-GAN, PGL-SUM, ...):
+
+- Chạy repo gốc ở thư mục ngoài repo nhóm trước, ghi F1 nguyên bản.
+- Chép phần mô hình vào file mới; giữ URL nguồn, mã commit, giấy phép và thông báo bản quyền ở đầu file,
+  và ghi vào `src/models/NOTES.md`. Bọc theo giao diện trên; nếu repo gốc có khởi tạo trọng số riêng thì đặt trong `__init__`.
+- Siêu tham số huấn luyện của repo gốc đặt qua dòng lệnh (`train.lr=...`, `train.epochs=...`). Chỉ khi repo có loss,
+  optimizer hoặc cách huấn luyện riêng (ví dụ học tăng cường) mới viết thêm trainer trong `src/training/` và chọn qua cấu hình.
+- Ghi lại các khác biệt so với repo gốc (cách chọn epoch, chuẩn hóa nhãn, ...) trong `NOTES.md`.
+- Nếu repo khó cài hoặc phụ thuộc thư viện quá cũ, đổi sang repo khác thay vì sửa môi trường quá một ngày.
 
 ## 8. Mở rộng sang VIDEO–TEXT
 
