@@ -2,7 +2,7 @@
 name: tvsum
 h5_path: datasets/tvsum/eccv16_dataset_tvsum_google_pool5.h5
 video_dir: datasets/tvsum/video      # video gốc (tùy chọn, dùng để tạo video tóm tắt)
-split_file: datasets/tvsum/tvsum_splits.json
+split_file: null                     # null = 5-fold rời nhau theo video (đúng đề)
 feature_type: googlenet
 feature_dim: 1024
 eval_metric: avg                     # TVSum: trung bình F1 theo từng người; SumMe: max

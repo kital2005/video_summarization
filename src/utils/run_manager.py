@@ -1,5 +1,11 @@
-"""Mỗi lần chạy tạo một thư mục riêng: outputs/<dataset>/<model>/run_001, run_002, ..."""
+"""Mỗi lần chạy tạo một thư mục riêng, tên cho biết thí nghiệm:
+
+outputs/<dataset>/<model>/<dataset>_<model>_ep<epochs>_s<seed>[_tham số đã đổi]_<MMDD>_<HHMM>
+ví dụ: summe_baseline_ep40_s42_1224_1210
+"""
 import json
+import re
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -26,25 +32,46 @@ def _clean(o):
     return o
 
 
+# Tên viết tắt cho tham số hay đổi; tham số khác dùng nguyên tên cuối (vd model.num_layers -> num_layers)
+_SHORT = {"lr": "lr", "batch_size": "bs", "weight_decay": "wd", "hidden_dim": "h", "dropout": "do",
+          "budget": "b", "folds": "k", "fold": "fold", "split_seed": "split", "optimizer": "", "loss": ""}
+_MAX_TAGS = 60  # giới hạn độ dài để đường dẫn trên Windows không quá dài
+
+
+def changed_tags(overrides) -> str:
+    """Các tham số train/model/evaluation truyền trên dòng lệnh -> chuỗi ngắn, vd "lr0.0005_bs4"."""
+    tags = []
+    for item in overrides or []:
+        key, sep, value = str(item).lstrip("+").partition("=")
+        group, _, leaf = key.rpartition(".")
+        # epochs đã có sẵn trong tên; dataset, model, seed cũng vậy
+        if not sep or group.split(".")[0] not in ("train", "model", "evaluation") or key == "train.epochs":
+            continue
+        tag = re.sub(r"[^A-Za-z0-9.-]+", "-", f"{_SHORT.get(leaf, leaf)}{value}").strip("-.")
+        if tag:
+            tags.append(tag)
+    return "_".join(tags)[:_MAX_TAGS].rstrip("_-.")
+
+
+def build_run_name(dataset_name, model_name, epochs, seed, overrides=None, now=None) -> str:
+    now = now or datetime.now()
+    parts = [dataset_name, model_name, f"ep{epochs}", f"s{seed}", changed_tags(overrides), f"{now:%m%d_%H%M}"]
+    return "_".join(str(p) for p in parts if p)
+
+
 class RunManager:
-    def __init__(self, root, dataset_name: str, model_name: str):
+    def __init__(self, root, dataset_name: str, model_name: str, run_name: str):
         base = resolve_path(root) / dataset_name / model_name
         base.mkdir(parents=True, exist_ok=True)
 
-        existing = []
-        for p in base.glob("run_*"):
-            tail = p.name.split("_", 1)[1]
-            if tail.isdigit():
-                existing.append(int(tail))
-        n = (max(existing) if existing else 0) + 1
-
-        while True:  # mkdir không ghi đè: nếu trùng thì thử số tiếp theo
-            run_dir = base / f"run_{n:03d}"
+        run_dir, n = base / run_name, 1
+        while True:  # mkdir không ghi đè: chạy trùng tên trong cùng phút thì thêm _2, _3, ...
             try:
                 run_dir.mkdir()
                 break
             except FileExistsError:
                 n += 1
+                run_dir = base / f"{run_name}_{n}"
         self.run_dir = run_dir
         self.run_id = run_dir.name
 
