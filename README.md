@@ -155,7 +155,7 @@ nhỏ hơn hoặc bằng ngân sách (ví dụ ngân sách 15% thì coverage x�
 ## 7. Thêm model mới (không sửa luồng dữ liệu và đánh giá)
 
 Chỉ cần thêm file trong `src/models/` và `configs/model/`; không sửa `src/data/` hay `src/evaluation/`.
-Ví dụ thật: `src/models/linear.py` (model nhỏ, 22 dòng) và `src/models/pgl_sum.py` (model từ repo công bố).
+Ví dụ thật: `src/models/linear.py` (model nhỏ, 22 dòng, ở nhánh `test/add-linear-model`) và `src/models/pgl_sum.py` (model từ repo công bố).
 
 1. Sao chép `src/models/_template.py` thành `src/models/ten_model.py`, đổi tên lớp.
 2. Giữ đúng giao diện: `__init__(self, input_dim, **params)` và
@@ -195,7 +195,7 @@ Với repo công bố (VASNet, DR-DSN, SUM-GAN, PGL-SUM, ...):
 
 - Dữ liệu giả: kiểm thử tự động, đổi tham số CLI, đổi model, `--multirun`, tạo video tóm tắt mở được.
 - TVSum thật (đặc trưng GoogLeNet, 5-fold): `baseline`, `mlp`, `pgl_sum`; số liệu ở `docs/results.md`.
-- Chưa chạy trên SumMe.
+- Trên SumMe mới chạy model `baseline`, 1 seed.
 
 Lưu ý: Hydra 1.3 lỗi trên Python 3.14, hãy dùng Python 3.10 – 3.12. Trên Windows, khi chuyển log ra file
 (`| tee`), đặt `export PYTHONUTF8=1` để in được tiếng Việt.
