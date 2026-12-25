@@ -30,6 +30,7 @@ evaluation:
   folds: 5              # số fold (chia theo video)
   fold: -1              # -1 = chạy tất cả các fold; 0..folds-1 = chỉ chạy 1 fold
   split_seed: 42        # seed chia fold, giữ nguyên để mọi model dùng chung fold
+  export_video: true    # tạo video tóm tắt (cần video gốc); tắt: evaluation.export_video=false
 
 output:
   root: outputs

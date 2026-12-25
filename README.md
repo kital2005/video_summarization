@@ -99,7 +99,7 @@ Trên laptop CPU kịch bản này mất khoảng 6,5–8 giờ, riêng PGL-SUM 
 Các tham số thường dùng: `dataset`, `model`, `modality` (hiện chỉ `video`; `text` và `video_text`
 báo lỗi "chưa triển khai"), `seed`, `device`, `train.lr`, `train.epochs`,
 `train.batch_size`, `train.optimizer`, `train.loss`, `evaluation.budget` (mặc định 0.15),
-`evaluation.folds`, `evaluation.fold` (-1 = chạy tất cả fold), `output.save_videos`.
+`evaluation.folds`, `evaluation.fold` (-1 = chạy tất cả fold), `evaluation.export_video`, `output.save_videos`.
 Xem đầy đủ trong `configs/default.yaml`. `train.batch_size` là số video cho mỗi lần cập nhật
 trọng số (cộng dồn gradient), vì mỗi video có độ dài khác nhau.
 
