@@ -94,7 +94,7 @@ Chạy trọn bộ thí nghiệm trong một lệnh (kết quả ở `outputs/of
 bash experiments/run_official.sh
 ```
 
-Trên laptop CPU kịch bản này mất khoảng 7–8 giờ, riêng PGL-SUM gần 4 giờ. Kết quả đã chạy: `docs/results.md`.
+Trên laptop CPU kịch bản này mất khoảng 6,5–8 giờ, riêng PGL-SUM khoảng 3,5–4 giờ. Kết quả đã chạy: `docs/results.md`.
 
 Các tham số thường dùng: `dataset`, `model`, `modality` (hiện chỉ `video`; `text` và `video_text`
 báo lỗi "chưa triển khai"), `seed`, `device`, `train.lr`, `train.epochs`,
