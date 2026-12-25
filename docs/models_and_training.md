@@ -1,6 +1,6 @@
 # Mô hình và huấn luyện
 
-> Chủ sở hữu: thành viên C. Các chỗ `[ĐIỀN: ...]` cần thay bằng số liệu thật trước khi nộp.
+> Chủ sở hữu: thành viên C. Số liệu chính lấy từ `docs/results.md` (lần chạy chính thức, commit `a838f13`).
 
 ## 1. Mô hình baseline: PGL-SUM
 
@@ -37,76 +37,62 @@ dùng làm mốc so sánh.
 
 ## 2. Cấu hình huấn luyện
 
-Cả ba model dùng **cùng** cấu hình để so sánh công bằng (lấy theo repo gốc của PGL-SUM):
+**Giao thức chung** (cả ba model): TVSum 50 video, đặc trưng GoogLeNet pool5 1024 chiều; 5-fold theo video, các fold không trùng
+video kiểm tra (`split_seed=42`, file `datasets/tvsum/splits_5fold_seed42.json`); ngân sách tóm tắt 15% (chọn đoạn bằng knapsack);
+Adam, loss MSE với gtscore kéo giãn min-max từng video, gradient clip 5.0; đánh giá ở epoch cuối; chạy trên CPU.
 
-| Tham số | Giá trị |
-|---|---|
-| Dữ liệu | TVSum (50 video), đặc trưng GoogLeNet pool5 1024 chiều |
-| Giao thức | 5-fold theo video; file split chung `datasets/tvsum/tvsum_splits.json` (giống split của repo gốc) |
-| Optimizer | Adam |
-| Learning rate | 5e-5 |
-| Weight decay | 1e-5 |
-| Số epoch | 200 |
-| Batch size | 40 video mỗi lần cập nhật (cộng dồn gradient) |
-| Loss | MSE giữa điểm dự đoán và điểm gtscore (kéo giãn min-max từng video) |
-| Gradient clip | 5.0 |
-| Khởi tạo | pgl_sum: xavier (gain căn 2), bias 0.1; mlp, baseline: mặc định PyTorch |
-| Seed | 42, 43, 44 |
-| Ngân sách tóm tắt | 15% độ dài video (chọn đoạn bằng knapsack) |
-| Epoch dùng để đánh giá | Epoch cuối (không chọn epoch) |
-| Thiết bị | CPU |
+**Siêu tham số từng model** (lấy từ bảng chính trong `docs/results.md`):
+
+| Model | Learning rate | Weight decay | Batch size | Epoch | Ghi chú |
+|---|---|---|---|---|---|
+| pgl_sum | 5e-5 | 1e-5 | 40 | 200 | Theo cấu hình của repo gốc; khởi tạo xavier, dropout 0.5 |
+| mlp | 1e-4 | 0 | 8 | 100 | Mặc định của khung; hidden 256, dropout 0.2 |
+| baseline (BiLSTM) | 1e-4 | 0 | 8 | 100 | Mặc định của khung; hidden 256 (3 seed) và hidden 128 (1 seed) |
+
+pgl_sum dùng cấu hình của repo gốc còn mlp và baseline dùng mặc định của khung, nên chênh lệch kết quả gồm cả ảnh hưởng của
+cấu hình, không chỉ của kiến trúc.
 
 ## 3. Kết quả
 
-TVSum, 5-fold theo video, 3 seed (42, 43, 44), cùng file split, cùng cấu hình huấn luyện (mục 2). F1, Spearman, Kendall
-là trung bình 5 fold rồi trung bình 3 seed; "±" là độ lệch chuẩn của F1 giữa các seed.
+TVSum, 5-fold theo video (mục 2). F1, Spearman, Kendall là trung bình 5 fold; với nhiều seed thì lấy trung bình các seed,
+"±" là độ lệch chuẩn của F1 giữa các seed.
 
-| Model | F1 (%) | Spearman | Kendall | Coverage (%) | Số tham số | Thời gian huấn luyện (s mỗi run) |
-|---|---|---|---|---|---|---|
-| baseline (BiLSTM) | 61.66 ± 0.77 | 0.4800 | 0.3385 | 14.8 | 2.757.121 | 2187.7 |
-| mlp | 60.32 ± 0.18 | 0.3789 | 0.2600 | 14.8 | 262.657 | 96.8 |
-| pgl_sum | 58.15 ± 0.46 | 0.4030 | 0.2832 | 14.9 | 9.443.329 | 4198.7 |
+| Model | Số seed | F1 (%) | Spearman | Kendall | Coverage (%) | Số tham số | Thời gian train (s) |
+|---|---|---|---|---|---|---|---|
+| mlp | 1 | 59.41 | 0.4582 | 0.3193 | 14.8 | 262.657 | 201 |
+| pgl_sum | 1 | 56.39 | 0.3927 | 0.2724 | 14.9 | 9.443.329 | 12.104 |
+| baseline (BiLSTM, hidden 256) | 3 | 55.72 ± 0.19 | 0.4101 | 0.2872 | 14.8 | 2.757.121 | 2.558 |
 
-Ngân sách tóm tắt là 15%; coverage của cả ba model đều thấp hơn 15%.
+Các cấu hình baseline khác (hidden 128; lr 5e-4, batch 4, 50 epoch) và bảng multirun xem `docs/results.md`.
+Mốc tham chiếu (kiểm thử của B): điểm ngẫu nhiên F1 54.77; dùng thẳng gtscore F1 63.65. Coverage của mọi model thấp hơn ngân sách 15%.
 
-Thời gian huấn luyện là trung bình mỗi run (gồm 5 fold) trên CPU laptop; không so sánh được với GPU của tác giả.
-
-Spearman và Kendall được tính theo định nghĩa của nhóm: [ĐIỀN: chép 1 đến 2 câu từ `docs/data_and_evaluation.md`
-(tính với điểm trung bình hay với từng người xem)].
+Spearman và Kendall tính với gtscore trung bình của người xem, không so trực tiếp với số tính theo từng người.
+Thời gian train chỉ để tham khảo vì tốc độ máy thay đổi trong lúc chạy.
 
 ## 4. So sánh
 
-**Giữa các model (cùng split, cùng seed, cùng cấu hình).**
+**Giữa các model.**
 
-- Về F1: baseline (61.66) cao hơn mlp (60.32), và mlp cao hơn pgl_sum (58.15). Về Spearman và Kendall: baseline cao nhất,
-  tiếp theo là pgl_sum, cuối cùng là mlp.
-- Khoảng cách giữa pgl_sum và hai model còn lại (2.2 và 3.5 điểm F1) lớn hơn nhiều so với độ lệch giữa các seed (0.18 đến 0.77),
-  nên trong cấu hình này pgl_sum thấp hơn ổn định. Khoảng cách baseline và mlp (1.3 điểm) gần bằng độ lệch seed của baseline (0.77),
-  nên kết luận về hai model này kém chắc hơn.
-- Độ lệch chuẩn chỉ phản ánh dao động theo seed; cả ba seed dùng chung một cách chia 5 fold và mỗi fold chỉ có 10 video kiểm tra,
-  nên kết quả chưa nói được mức dao động khi đổi cách chia dữ liệu.
-- pgl_sum có số tham số gấp khoảng 36 lần mlp và 3.4 lần baseline, thời gian huấn luyện lâu nhất. Giả thuyết (chưa kiểm chứng):
-  với khoảng 40 video huấn luyện mỗi fold, mô hình lớn khó cho lợi thế rõ rệt, và khung dùng epoch cuối thay vì chọn epoch.
-  Kết quả này chỉ nói về thiết lập thực nghiệm của nhóm, không kết luận PGL-SUM kém hơn nói chung.
+- F1: mlp (59.41) cao hơn pgl_sum (56.39) khoảng 3 điểm, pgl_sum cao hơn baseline (55.72 ± 0.19) khoảng 0.7 điểm. Về Spearman và Kendall,
+  thứ tự là mlp, baseline, pgl_sum.
+- mlp và pgl_sum mới chạy 1 seed nên chưa đủ để kết luận model nào tốt hơn.
+- F1 của cả ba chỉ cao hơn mốc ngẫu nhiên (54.77) từ 1.0 đến 4.6 điểm và còn xa mốc gtscore (63.65), nên cần đọc kèm Spearman và Kendall.
+- pgl_sum có số tham số gấp khoảng 36 lần mlp và thời gian train gấp khoảng 60 lần, nhưng không cho kết quả tốt hơn trong thiết lập này.
+  Giả thuyết (chưa kiểm chứng): với khoảng 40 video huấn luyện mỗi fold, mô hình lớn khó có lợi thế; ngoài ra cấu hình huấn luyện của các model khác nhau (mục 2).
+  Kết quả chỉ nói về thiết lập của nhóm, không kết luận PGL-SUM kém hơn nói chung.
 
-**Với repo gốc.**
+**Đối chiếu với repo gốc** (chỉ pgl_sum, dùng 5 split của repo gốc `tvsum_splits.json`, không phải kết quả chính):
 
 | | F1 (%) |
 |---|---|
-| Repo gốc, TVSum split 0, epoch chọn theo loss huấn luyện | 59.86 |
-| Repo gốc, TVSum split 0, epoch cuối | [ĐIỀN: số từ f_scores.txt] |
-| Khung, pgl_sum, split 0, seed 42, epoch cuối | 56.49 |
-| Khung, pgl_sum, trung bình 5 fold, 3 seed | 58.15 ± 0.46 |
-| Số công bố của PGL-SUM cho TVSum (bài báo, theo trang tổng hợp kết quả) | 61.0 |
+| Repo gốc, split 0, epoch chọn theo loss huấn luyện | 59.86 |
+| Khung, split 0, seed 42, epoch cuối | 56.49 |
+| Khung, trung bình 5 split gốc, 3 seed (42, 43, 44) | 58.15 ± 0.46 |
+| Số công bố của PGL-SUM trên TVSum (bài báo, theo trang tổng hợp kết quả) | 61.0 |
 
-Khung thấp hơn repo gốc 3.37 điểm ở split 0 và thấp hơn số công bố khoảng 2.9 điểm khi lấy trung bình. Nguyên nhân có thể
-gồm: khung dùng epoch cuối còn repo gốc chọn epoch theo loss huấn luyện; seed khác (42 so với 12345); cách cộng dồn
-gradient và chuẩn hóa nhãn khác (mục 5). Số 61.0 cần đối chiếu với bài báo để biết thuộc chế độ chọn epoch nào.
-Lưu ý: F1 của baseline BiLSTM trong khung (61.66) cao hơn số công bố của PGL-SUM, nhưng hai con số không so trực tiếp được
-(khác cách chọn epoch, khác seed, mỗi fold chỉ 10 video kiểm tra).
-
-Spearman và Kendall của khung chưa so trực tiếp với 0.206 và 0.157 trong README của tác giả,
-vì chưa xác nhận hai bên tính cùng một cách.
+Khung thấp hơn repo gốc 3.37 điểm ở split 0 và thấp hơn số công bố khoảng 2.9 điểm. Nguyên nhân có thể: khung dùng epoch cuối còn repo gốc
+chọn epoch theo loss huấn luyện; seed khác (42 so với 12345); cách cộng dồn gradient và chuẩn hóa nhãn khác (mục 5). Số 61.0 cần đối chiếu
+với bài báo để biết thuộc chế độ chọn epoch nào. Bảng này không so với bảng chính vì hai bên dùng cách chia fold khác nhau.
 
 ## 5. Khác biệt so với repo gốc và hạn chế
 
@@ -115,27 +101,31 @@ vì chưa xác nhận hai bên tính cùng một cách.
 | Cộng dồn gradient | Cộng tổng gradient của các video rồi clip | Chia loss cho batch size (trung bình) rồi clip |
 | Nhãn | gtscore nguyên bản (lớn nhất khoảng 0.5 đến 0.7 ở các video đã kiểm tra) | Kéo giãn min-max từng video về [0, 1] |
 | Chọn epoch | Theo loss huấn luyện | Epoch cuối |
-| Seed | 12345 | 42, 43, 44 |
+| Seed | 12345 | 42 (và 43, 44 cho một số cấu hình) |
 | Đánh giá | Mỗi epoch, bằng script riêng | Sau khi huấn luyện xong, trong khung |
 
 Hạn chế:
 
-- Chỉ dùng một bộ dữ liệu (TVSum), 3 seed; mỗi fold chỉ có 10 video kiểm tra nên kết quả dao động.
+- Chỉ một bộ dữ liệu (TVSum); mỗi fold chỉ có 10 video kiểm tra nên kết quả dao động; mlp và pgl_sum mới có 1 seed.
+- Các model dùng cấu hình huấn luyện khác nhau (mục 2); nhóm không có tập validation riêng nên không chọn cấu hình tốt nhất theo fold kiểm tra.
+- F1 chỉ cách mốc ngẫu nhiên vài điểm; Spearman và Kendall tính với gtscore trung bình.
 - Chạy trên CPU; thời gian huấn luyện không so sánh được với GPU của tác giả.
-- Cả ba model dùng chung siêu tham số của repo gốc PGL-SUM, không tối ưu riêng cho `mlp` và `baseline`.
-- Cấu hình YAML minh họa trong đề của cô (lr 0.0001, 100 epoch, hidden_dim 256...) chỉ là ví dụ, không phải
-  siêu tham số tối ưu; nhóm không dùng chúng làm cấu hình chính thức.
+- Cấu hình YAML minh họa trong đề của cô (lr 0.0001, 100 epoch, hidden_dim 256...) chỉ là ví dụ, không phải siêu tham số tối ưu.
 
 ## 6. Tái lập
 
-Môi trường: Windows, Python 3.10.11, PyTorch 2.14.1 (CPU). Commit đã chạy: `[ĐIỀN: git rev-parse --short HEAD]`.
+Lần chạy chính thức (commit `a838f13`, CPU laptop, khoảng 6 giờ 30 phút), từ thư mục gốc của repo:
 
 ```
-python main.py --multirun dataset=tvsum model=pgl_sum seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
-python main.py --multirun dataset=tvsum model=mlp seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
-python main.py --multirun dataset=tvsum model=baseline seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
-python scripts/aggregate_results.py
+ROOT=outputs/official_v2 bash experiments/run_official.sh
 ```
 
-Kết quả nằm trong `outputs/tvsum/<model>/run_xxx/` (config.yaml, metrics.json, log.txt, predictions.npz) và bảng tổng hợp
-`outputs/summary.md`, `outputs/summary.csv`. Thư mục `outputs/` không đưa lên git (để trên ổ chung).
+Script mặc định chạy pgl_sum với một seed (`PGL_SEEDS="42"`, `PGL_EP=200`); muốn 3 seed thì đặt `PGL_SEEDS="42 43 44"`.
+Commit và ngày chạy được ghi trong `outputs/official_v2/official_run_info.txt`. Thư viện theo `requirements.txt`. Mỗi run lưu `config.yaml`, `metrics.json`, `log.txt`, `predictions.npz` (cách đặt tên thư mục run: xem README mục 5);
+bảng tổng hợp bằng `python scripts/aggregate_results.py`. Thư mục `outputs/` không đưa lên git, để trên ổ chung.
+
+Phép đối chiếu với repo gốc (mục 4) dùng lệnh:
+
+```
+python main.py --multirun dataset=tvsum dataset.split_file=datasets/tvsum/tvsum_splits.json model=pgl_sum seed=42,43,44 train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 output.save_videos=false
+```
