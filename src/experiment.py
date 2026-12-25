@@ -90,6 +90,8 @@ def run_experiment(cfg) -> dict:
     video_dir = resolve_path(cfg.dataset.video_dir) if cfg.dataset.video_dir else None
     budget, eval_metric = float(cfg.evaluation.budget), cfg.dataset.eval_metric
 
+    # một trong hai công tắc đặt false là không xuất video
+    export_video = cfg.output.save_videos and cfg.evaluation.export_video
     per_fold, all_predictions, histories = [], {}, {}
     train_time = infer_time = 0.0
     num_params = 0
@@ -118,7 +120,7 @@ def run_experiment(cfg) -> dict:
             res["video"] = s["video_name"]
             per_video.append(res)
 
-            if cfg.output.save_videos and saved < cfg.output.max_videos_per_fold:
+            if export_video and saved < cfg.output.max_videos_per_fold:
                 vpath = find_video_file(video_dir, s["video_name"])
                 if vpath is not None:
                     out = run.path(f"summary_videos/{s['video_name']}_summary.mp4")
@@ -126,7 +128,7 @@ def run_experiment(cfg) -> dict:
                     saved += 1
                     videos_written += 1
                     logger.info(f"  video tóm tắt: {out.name} ({n} frame)")
-        if cfg.output.save_videos and video_dir is not None and saved == 0:
+        if export_video and video_dir is not None and saved == 0:
             logger.warning(f"  không tìm thấy video gốc trong {video_dir}, bỏ qua tạo video tóm tắt")
 
         avg = average_metrics(per_video)

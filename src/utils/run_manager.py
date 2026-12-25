@@ -45,7 +45,9 @@ def changed_tags(overrides) -> str:
         key, sep, value = str(item).lstrip("+").partition("=")
         group, _, leaf = key.rpartition(".")
         # epochs đã có sẵn trong tên; dataset, model, seed cũng vậy
-        if not sep or group.split(".")[0] not in ("train", "model", "evaluation") or key == "train.epochs":
+        # export_video chỉ bật/tắt việc xuất video, không đổi thí nghiệm nên không đưa vào tên
+        skip = key in ("train.epochs", "evaluation.export_video")
+        if not sep or group.split(".")[0] not in ("train", "model", "evaluation") or skip:
             continue
         tag = re.sub(r"[^A-Za-z0-9.-]+", "-", f"{_SHORT.get(leaf, leaf)}{value}").strip("-.")
         if tag:

@@ -13,7 +13,8 @@ from src.utils.run_manager import RunManager, build_run_name  # noqa: E402
 
 def test_run_name_matches_supervisor_example():
     name = build_run_name("summe", "baseline", 40, 42,
-                          ["dataset=summe", "model=baseline", "train.epochs=40", "seed=42"],
+                          ["dataset=summe", "model=baseline", "train.epochs=40",
+                           "evaluation.export_video=true", "seed=42"],
                           now=datetime(2026, 12, 24, 12, 10))
     assert name == "summe_baseline_ep40_s42_1224_1210"
 
