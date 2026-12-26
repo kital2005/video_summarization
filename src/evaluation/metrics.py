@@ -1,9 +1,3 @@
-"""Độ đo đánh giá: F1-score so với bản tóm tắt của người xem, Spearman, Kendall.
-
-Lưu ý: file h5 chuẩn chỉ có gtscore (điểm trung bình của người xem), nên Spearman và
-Kendall ở đây được tính giữa điểm dự đoán và gtscore trên các frame đã lấy mẫu.
-Nếu cần tính theo từng người xem như bài báo gốc thì phải đọc thêm điểm gốc của TVSum.
-"""
 import warnings
 
 import numpy as np
@@ -13,7 +7,6 @@ from .summary import generate_summary
 
 
 def f1_against_users(machine_summary, user_summary, eval_metric: str = "avg") -> float:
-    """F1 giữa bản tóm tắt máy và từng bản tóm tắt người xem; 'avg' (TVSum) hoặc 'max' (SumMe)."""
     machine = np.asarray(machine_summary, dtype=np.float32)
     user_summary = np.asarray(user_summary, dtype=np.float32)
     n = min(len(machine), user_summary.shape[1])
@@ -40,7 +33,6 @@ def rank_correlations(pred_scores, gtscore) -> dict:
 
 
 def evaluate_video(scores, meta: dict, budget: float = 0.15, eval_metric: str = "avg"):
-    """Đánh giá một video. Trả về (dict độ đo, bản tóm tắt nhị phân theo frame)."""
     summary = generate_summary(
         scores, meta["cps"], meta["n_frames"], meta["nfps"], meta["picks"], budget
     )
@@ -57,7 +49,6 @@ def evaluate_video(scores, meta: dict, budget: float = 0.15, eval_metric: str = 
 
 
 def average_metrics(per_video: list) -> dict:
-    """Trung bình các độ đo trên nhiều video (bỏ qua giá trị NaN)."""
     out = {}
     for k in ("f1", "spearman", "kendall", "summary_ratio"):
         vals = np.array([v[k] for v in per_video], dtype=np.float64)

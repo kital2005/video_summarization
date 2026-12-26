@@ -1,4 +1,3 @@
-"""Logger ghi đồng thời ra màn hình và file log.txt của từng lần chạy."""
 import logging
 import sys
 
@@ -9,7 +8,7 @@ def get_logger(name: str = "vsum", log_file=None, level: int = logging.INFO) -> 
     logger.propagate = False
     # Hydra (--multirun) cấu hình lại logging ở mỗi job và có thể tắt logger đã tạo trước đó
     logger.disabled = False
-    for h in list(logger.handlers):  # tránh nhân đôi handler khi chạy --multirun
+    for h in list(logger.handlers):
         h.close()
         logger.removeHandler(h)
 

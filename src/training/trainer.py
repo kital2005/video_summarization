@@ -1,4 +1,3 @@
-"""Vòng huấn luyện chung cho các model dự đoán điểm quan trọng (hồi quy điểm theo phân đoạn)."""
 import time
 
 import numpy as np
@@ -36,7 +35,6 @@ class Trainer:
         self.optimizer.zero_grad()
 
     def fit(self, samples: list) -> dict:
-        """Huấn luyện trên danh sách mẫu. Trả về lịch sử loss và thời gian huấn luyện."""
         c = self.cfg
         usable = [s for s in samples if s["segment_metadata"].get("gtscore") is not None]
         if not usable:

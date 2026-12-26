@@ -1,4 +1,3 @@
-"""Kiểm thử quản lý thư mục kết quả (thành viên A): python -m pytest tests -q"""
 import json
 import sys
 from datetime import datetime

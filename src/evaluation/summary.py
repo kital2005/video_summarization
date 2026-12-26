@@ -1,4 +1,3 @@
-"""Từ điểm quan trọng dự đoán tạo bản tóm tắt: nội suy về frame, chọn phân đoạn bằng knapsack."""
 import logging
 import shutil
 import subprocess
@@ -10,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 def knapsack(values, weights, capacity: int) -> list:
-    """Knapsack 0/1 bằng quy hoạch động. Trả về chỉ số các phân đoạn được chọn."""
+    """Knapsack 0/1 bằng quy hoạch động."""
     values = np.asarray(values, dtype=np.float64)
     weights = np.asarray(weights, dtype=np.int64)
     n = len(values)
@@ -30,7 +29,6 @@ def knapsack(values, weights, capacity: int) -> list:
 
 
 def upsample_scores(scores, n_frames: int, picks) -> np.ndarray:
-    """Điểm theo frame đã lấy mẫu (picks) -> điểm cho từng frame của video gốc."""
     scores = np.asarray(scores, dtype=np.float32)
     picks = np.asarray(picks, dtype=np.int64)
     if len(scores) != len(picks):
@@ -43,7 +41,7 @@ def upsample_scores(scores, n_frames: int, picks) -> np.ndarray:
 
 
 def generate_summary(scores, cps, n_frames: int, nfps, picks, budget: float = 0.15) -> np.ndarray:
-    """Trả về vector nhị phân (n_frames,): 1 = frame nằm trong bản tóm tắt."""
+    """Trả về vector 0/1 theo frame: 1 là frame được chọn."""
     cps = np.asarray(cps, dtype=np.int64)
     nfps = np.asarray(nfps, dtype=np.int64)
     frame_scores = upsample_scores(scores, n_frames, picks)
@@ -68,17 +66,12 @@ def find_video_file(video_dir, video_name: str):
 
 
 def selected_intervals(frame_summary, fps: float) -> list:
-    """Các khoảng thời gian (giây) liên tiếp được chọn vào bản tóm tắt."""
     mask = np.concatenate([[0], np.asarray(frame_summary, dtype=np.int8), [0]])
     edges = np.flatnonzero(np.diff(mask))
     return [(s / fps, e / fps) for s, e in zip(edges[::2], edges[1::2])]
 
 
 def add_audio(video_path, summary_path, frame_summary, fps: float) -> bool:
-    """Ghép âm thanh của các đoạn được chọn vào video tóm tắt (ffmpeg).
-
-    Trả về False và giữ video không tiếng nếu thiếu ffmpeg hoặc video gốc không có âm thanh.
-    """
     intervals = selected_intervals(frame_summary, fps)
     try:
         import imageio_ffmpeg
@@ -107,7 +100,6 @@ def add_audio(video_path, summary_path, frame_summary, fps: float) -> bool:
 
 
 def write_summary_video(video_path, frame_summary, out_path) -> int:
-    """Ghi video tóm tắt từ video gốc. Trả về số frame đã ghi."""
     import cv2
 
     cap = cv2.VideoCapture(str(video_path))

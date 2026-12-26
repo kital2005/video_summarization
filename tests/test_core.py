@@ -1,4 +1,3 @@
-"""Kiểm thử nhanh các thành phần cốt lõi: python -m pytest tests -q"""
 import itertools
 import sys
 from pathlib import Path

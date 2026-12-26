@@ -1,7 +1,3 @@
-"""Tổng hợp thủ công các lần chạy trong outputs/ (main.py cũng tự gọi sau mỗi lần chạy).
-
-    python scripts/aggregate_results.py --root outputs
-"""
 import argparse
 import sys
 from pathlib import Path

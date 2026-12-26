@@ -1,8 +1,3 @@
-"""Mỗi lần chạy tạo một thư mục riêng, tên cho biết thí nghiệm:
-
-outputs/<dataset>/<model>/<dataset>_<model>_ep<epochs>_s<seed>[_tham số đã đổi]_<MMDD>_<HHMM>
-ví dụ: summe_baseline_ep40_s42_1224_1210
-"""
 import json
 import re
 from datetime import datetime
@@ -15,7 +10,6 @@ from .paths import resolve_path
 
 
 def _clean(o):
-    """Đổi về kiểu JSON thuần: numpy -> số Python, NaN/inf -> None (JSON hợp lệ, mọi công cụ đọc được)."""
     if isinstance(o, dict):
         return {k: _clean(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):
@@ -32,20 +26,16 @@ def _clean(o):
     return o
 
 
-# Tên viết tắt cho tham số hay đổi; tham số khác dùng nguyên tên cuối (vd model.num_layers -> num_layers)
 _SHORT = {"lr": "lr", "batch_size": "bs", "weight_decay": "wd", "hidden_dim": "h", "dropout": "do",
           "budget": "b", "folds": "k", "fold": "fold", "split_seed": "split", "optimizer": "", "loss": ""}
 _MAX_TAGS = 60  # giới hạn độ dài để đường dẫn trên Windows không quá dài
 
 
 def changed_tags(overrides) -> str:
-    """Các tham số train/model/evaluation truyền trên dòng lệnh -> chuỗi ngắn, vd "lr0.0005_bs4"."""
     tags = []
     for item in overrides or []:
         key, sep, value = str(item).lstrip("+").partition("=")
         group, _, leaf = key.rpartition(".")
-        # epochs đã có sẵn trong tên; dataset, model, seed cũng vậy
-        # export_video chỉ bật/tắt việc xuất video, không đổi thí nghiệm nên không đưa vào tên
         skip = key in ("train.epochs", "evaluation.export_video")
         if not sep or group.split(".")[0] not in ("train", "model", "evaluation") or skip:
             continue
@@ -67,7 +57,7 @@ class RunManager:
         base.mkdir(parents=True, exist_ok=True)
 
         run_dir, n = base / run_name, 1
-        while True:  # mkdir không ghi đè: chạy trùng tên trong cùng phút thì thêm _2, _3, ...
+        while True:
             try:
                 run_dir.mkdir()
                 break

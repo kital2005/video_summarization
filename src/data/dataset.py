@@ -1,15 +1,3 @@
-"""Đọc SumMe / TVSum từ file h5 định dạng phổ biến (đặc trưng GoogLeNet pool5, 2 fps).
-
-Mỗi video là một group trong h5 (video_1, video_2, ...) gồm:
-  features, gtscore, gtsummary, change_points, n_frames, n_frame_per_seg,
-  picks, user_summary, video_name
-
-Giao diện chung (hợp đồng giữa Data, Model, Evaluation): mỗi mẫu là dict
-  video_key, video_name,
-  visual_features : Tensor (T, D)
-  text_features   : None (để dành cho nhánh TEXT sau này)
-  segment_metadata: dict(cps, n_frames, nfps, picks, gtscore, user_summary)
-"""
 from pathlib import Path
 
 import h5py
@@ -59,8 +47,6 @@ def _read_sample(f: h5py.File, key: str) -> dict:
 
 
 class VideoSummDataset:
-    """Tập dữ liệu tóm tắt video. Dùng `get(key)` hoặc `samples(keys)` để lấy mẫu."""
-
     def __init__(self, h5_path, cache: bool = True):
         self.h5_path = Path(h5_path)
         if not self.h5_path.exists():

@@ -1,4 +1,3 @@
-"""Kiểm thử tổng hợp kết quả tự động (thành viên A): python -m pytest tests -q"""
 import json
 import sys
 from pathlib import Path
@@ -46,15 +45,15 @@ def test_collect_runs_reads_every_metrics_file(tmp_path):
 
 def test_aggregate_writes_files_and_groups_same_config(tmp_path):
     _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50)
-    _fake_run(tmp_path, "tvsum", "baseline", "run_002", 0.60)  # cùng cấu hình: gộp thành 1 dòng
-    _fake_run(tmp_path, "tvsum", "baseline", "run_003", 0.70, lr=0.001)  # khác lr: dòng riêng
+    _fake_run(tmp_path, "tvsum", "baseline", "run_002", 0.60)
+    _fake_run(tmp_path, "tvsum", "baseline", "run_003", 0.70, lr=0.001)
     table = aggregate(tmp_path, verbose=False)
     assert (tmp_path / "summary.csv").exists()
     assert (tmp_path / "summary.md").exists()
     assert (tmp_path / "summary_runs.csv").exists()
     assert len(table) == 2
     assert sorted(table["runs"].tolist()) == [1, 2]
-    assert "55.00" in " ".join(table["F1 (%)"].tolist())  # trung bình của 50 và 60
+    assert "55.00" in " ".join(table["F1 (%)"].tolist())
 
 
 def test_aggregate_on_empty_folder_does_not_crash(tmp_path):
@@ -70,7 +69,6 @@ def test_table_starts_with_columns_of_the_assignment_template(tmp_path):
 
 
 def test_coverage_falls_back_to_per_fold_for_old_runs(tmp_path):
-    # kết quả cũ chưa có trường coverage: lấy trung bình summary_ratio của các fold
     _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50,
               per_fold=[{"summary_ratio": 0.14}, {"summary_ratio": 0.16}])
     df = collect_runs(tmp_path)
@@ -78,13 +76,12 @@ def test_coverage_falls_back_to_per_fold_for_old_runs(tmp_path):
 
 
 def test_missing_coverage_shows_dash_instead_of_crashing(tmp_path):
-    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50)  # không có coverage, không có per_fold
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50)
     table = aggregate(tmp_path, verbose=False)
     assert table["Coverage (%)"].iloc[0] == "-"
 
 
 def test_runs_with_different_budget_are_not_merged(tmp_path):
-    # cùng mô hình, lr, epochs nhưng khác ngân sách: là hai thí nghiệm khác nhau
     _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50, coverage=0.15, budget=0.15)
     _fake_run(tmp_path, "tvsum", "baseline", "run_002", 0.30, coverage=0.09, budget=0.10)
     table = aggregate(tmp_path, verbose=False)
