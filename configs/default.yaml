@@ -9,6 +9,34 @@ seed: 42
 modality: video     # chỉ hỗ trợ video
 device: auto
 
+# Điểm mở rộng cho các bài sau, chưa triển khai (giữ nguyên giá trị tắt)
+model:
+  representation:
+    type: direct          # direct | agnostic_specific
+    agnostic_dim: 128
+    specific_dim: 128
+  alignment:
+    type: none            # none | adaptive_soft
+    temperature: 0.07
+  fusion:
+    type: none            # none | adaptive_fusion
+    num_heads: 4
+  temporal:
+    type: none            # none | temporal_gat
+    num_layers: 2
+    num_heads: 4
+    graph_k: 5
+
+distillation:
+  enabled: false
+  teacher_ckpt: null
+  temperature: 4.0
+
+selection:
+  method: knapsack        # knapsack | adaptive (ngân sách: evaluation.budget)
+  min_budget: 0.10
+  max_budget: 0.20
+
 train:
   optimizer: adam
   lr: 0.0001
@@ -18,6 +46,11 @@ train:
   loss: mse
   grad_clip: 5.0
   log_every: 10
+  loss_weights:
+    task: 1.0
+    align: 0.0
+    disentangle: 0.0
+    kd: 0.0
 
 evaluation:
   budget: 0.15

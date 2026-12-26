@@ -6,3 +6,6 @@ feature_type: googlenet
 feature_dim: 1024
 eval_metric: avg                     # TVSum: trung bình F1 theo từng người; SumMe: max
 cache: true                          # nạp toàn bộ đặc trưng vào RAM
+text_feature_type: roberta           # dùng khi modality=video_text
+text_dim: 768
+text_h5_path: null
