@@ -1,5 +1,3 @@
-# Dữ liệu giả cùng định dạng với file h5 của TVSum, dùng để kiểm tra khung chạy
-# khi chưa có dữ liệu thật. Tạo bằng: python scripts/make_dummy_data.py
 name: dummy
 h5_path: datasets/dummy/dummy_tvsum.h5
 video_dir: datasets/dummy/video

@@ -1,4 +1,3 @@
-"""Video tóm tắt giữ được âm thanh của các đoạn được chọn."""
 import subprocess
 
 import numpy as np

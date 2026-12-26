@@ -1,8 +1,3 @@
-"""Hai model nhỏ để khung chạy được ngay: BiLSTM (baseline) và MLP (model thứ hai).
-
-Khi chọn được repo công bố (VASNet, DR-DSN, SUM-GAN, ...), bọc model của repo đó theo
-cùng giao diện (xem src/models/_template.py) và đăng ký thêm, không thay thế khung.
-"""
 import torch
 import torch.nn as nn
 
@@ -30,8 +25,8 @@ class BiLSTMBaseline(nn.Module):
         )
 
     def forward(self, visual_features, text_features=None):
-        out, _ = self.lstm(visual_features)           # (B, T, 2H)
-        return torch.sigmoid(self.head(out)).squeeze(-1)  # (B, T)
+        out, _ = self.lstm(visual_features)
+        return torch.sigmoid(self.head(out)).squeeze(-1)
 
 
 @register_model("mlp")

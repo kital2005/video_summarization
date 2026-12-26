@@ -1,4 +1,3 @@
-# Chủ sở hữu: thành viên B
 name: tvsum
 h5_path: datasets/tvsum/eccv16_dataset_tvsum_google_pool5.h5
 video_dir: datasets/tvsum/video      # video gốc (tùy chọn, dùng để tạo video tóm tắt)

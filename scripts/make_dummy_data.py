@@ -1,11 +1,4 @@
-"""Tạo dữ liệu giả cùng định dạng h5 của TVSum (kèm video nhỏ) để kiểm tra khung chạy.
-
-    python scripts/make_dummy_data.py                # tạo datasets/dummy/
-    python scripts/make_dummy_data.py --n_videos 30 --dim 64 --no_video
-
-Đặc trưng được sinh có chứa tín hiệu liên quan đến gtscore nên model học được (F1 cao hơn ngẫu nhiên).
-Dữ liệu này CHỈ để kiểm tra pipeline, không dùng để báo cáo kết quả thực nghiệm.
-"""
+"""Tạo dữ liệu giả cùng định dạng TVSum để kiểm tra khung chạy, không dùng để báo cáo."""
 import argparse
 from pathlib import Path
 
@@ -57,7 +50,6 @@ def main():
 
             feats = (0.5 * rng.randn(T, args.dim) + 3.0 * gtscore[:, None] * direction[None, :]).astype(np.float32)
 
-            # phân đoạn (shot): độ dài 5..15 mẫu, đổi sang chỉ số frame (kết thúc bao gồm)
             bounds, s = [], 0
             while s < T:
                 e = min(T, s + rng.randint(5, 16))

@@ -1,4 +1,3 @@
-"""Cố định seed để chạy lại cho kết quả giống nhau."""
 import os
 import random
 

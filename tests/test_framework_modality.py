@@ -1,4 +1,3 @@
-"""Kiểm thử tham số modality (thành viên A): python -m pytest tests -q"""
 import sys
 from pathlib import Path
 

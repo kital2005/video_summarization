@@ -1,8 +1,3 @@
-"""Điều phối toàn bộ một lần chạy thí nghiệm: dữ liệu -> model -> huấn luyện -> đánh giá -> lưu kết quả.
-
-Chủ sở hữu: thành viên A. Các module khác (data, models, training, evaluation) chỉ giao tiếp
-qua giao diện chung ghi trong README và tài liệu phân công.
-"""
 import hashlib
 import time
 
@@ -30,7 +25,6 @@ def _resolve_device(name: str):
 
 
 def _data_version(h5_path) -> dict:
-    """Dấu vết phiên bản dữ liệu: tên file, kích thước và md5 của 4MB đầu."""
     md5 = hashlib.md5()
     with open(h5_path, "rb") as f:
         md5.update(f.read(4 * 1024 * 1024))
@@ -38,11 +32,10 @@ def _data_version(h5_path) -> dict:
 
 
 KNOWN_MODALITIES = ("video", "text", "video_text")
-SUPPORTED_MODALITIES = ("video",)  # thêm "video_text" khi có nhánh TEXT
+SUPPORTED_MODALITIES = ("video",)
 
 
 def check_modality(modality: str) -> None:
-    """Dừng sớm, trước khi tạo thư mục run, nếu modality sai hoặc chưa được hỗ trợ."""
     if modality not in KNOWN_MODALITIES:
         raise ValueError(
             f"modality='{modality}' không hợp lệ. Chọn một trong: {', '.join(KNOWN_MODALITIES)}"
@@ -51,7 +44,7 @@ def check_modality(modality: str) -> None:
         raise NotImplementedError(
             f"modality='{modality}' chưa được triển khai trong Bài 1 "
             f"(hiện chỉ hỗ trợ: {', '.join(SUPPORTED_MODALITIES)}). "
-            "Nhánh TEXT sẽ bổ sung ở các bài sau, xem README mục 8."
+            "Nhánh TEXT sẽ bổ sung ở các bài sau, xem README."
         )
 
 
@@ -90,7 +83,6 @@ def run_experiment(cfg) -> dict:
     video_dir = resolve_path(cfg.dataset.video_dir) if cfg.dataset.video_dir else None
     budget, eval_metric = float(cfg.evaluation.budget), cfg.dataset.eval_metric
 
-    # một trong hai công tắc đặt false là không xuất video
     export_video = cfg.output.save_videos and cfg.evaluation.export_video
     per_fold, all_predictions, histories = [], {}, {}
     train_time = infer_time = 0.0
@@ -163,7 +155,6 @@ def run_experiment(cfg) -> dict:
         "f1_std": f1_std,
         "spearman": overall["spearman"],
         "kendall": overall["kendall"],
-        # coverage: tỷ lệ độ dài video tóm tắt / video gốc (nên xấp xỉ evaluation.budget)
         "coverage": overall["summary_ratio"],
         "per_fold": per_fold,
         "train_time_sec": train_time,

@@ -1,10 +1,4 @@
-"""PGL-SUM bọc vào khung thực nghiệm (giao diện chung của nhóm).
-
-Nguồn mã mô hình: https://github.com/e-apostolidis/PGL-SUM  (commit 81d0d6d)
-Bài báo: "Combining Global and Local Attention with Positional Encoding for Video
-Summarization", IEEE ISM 2021 (E. Apostolidis, G. Balaouras, V. Mezaris, I. Patras).
-Giấy phép: chỉ dùng cho học thuật, phi thương mại; phải giữ thông báo bản quyền.
-Bản quyền (nguyên văn LICENSE.md của repo gốc):
+"""PGL-SUM, lấy từ https://github.com/e-apostolidis/PGL-SUM (commit 81d0d6d).
 
 Copyright (c) 2021, Evlampios Apostolidis, Georgios Balaouras, Vasileios Mezaris, Ioannis Patras / CERTH-ITI. All rights reserved. This code is provided for academic, non-commercial use only. Redistribution and use in source and binary forms, with or without modification, are permitted for academic non-commercial use provided that the following conditions are met:
 
@@ -13,14 +7,8 @@ Copyright (c) 2021, Evlampios Apostolidis, Georgios Balaouras, Vasileios Mezaris
 
 This software is provided by the authors "as is" and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the authors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 
-Phần mô hình (SelfAttention, MultiAttention, PGL_SUM) lấy từ model/layers/attention.py và
-model/layers/summarizer.py của repo gốc. Thay đổi so với bản gốc (chỉ để chạy trong khung):
-  1. Đổi cách import (bỏ `from layers.attention import ...`, gộp vào một file).
-  2. MultiAttention.forward: bỏ qua đoạn rỗng khi video quá ngắn (thêm 2 dòng `if ... break`).
-  3. Thêm lớp bọc PGLSum: đăng ký @register_model("pgl_sum"), nhận (B, T, D), trả về (B, T);
-     input_dim lấy từ dữ liệu (không cố định 1024); khởi tạo trọng số (xavier) đặt trong
-     __init__, lấy từ Solver.init_weights của repo gốc.
-Các phần còn lại giữ nguyên, kể cả dropout 0.5 và các hằng số của tác giả.
+Thay đổi so với bản gốc: gộp vào một file, bỏ qua đoạn rỗng khi video quá ngắn,
+thêm lớp bọc PGLSum theo giao diện của khung.
 """
 import math
 
@@ -33,7 +21,6 @@ from .model_factory import register_model
 
 class SelfAttention(nn.Module):
     def __init__(self, input_size=1024, output_size=1024, freq=10000, heads=1, pos_enc=None):
-        """Cell attention nhiều đầu (Q, K, V) có mã hóa vị trí hình sin (absolute | relative)."""
         super(SelfAttention, self).__init__()
 
         self.permitted_encodings = ["absolute", "relative"]
@@ -57,7 +44,6 @@ class SelfAttention(nn.Module):
         self.drop = nn.Dropout(p=0.5)
 
     def getAbsolutePosition(self, T):
-        """Mã hóa vị trí tuyệt đối (Attention is all you need). Trả về tensor [T, T]."""
         freq = self.freq
         d = self.input_size
 
@@ -75,7 +61,6 @@ class SelfAttention(nn.Module):
         return AP
 
     def getRelativePosition(self, T):
-        """Mã hóa vị trí tương đối. Trả về tensor [T, T]."""
         freq = self.freq
         d = 2 * T
         min_rpos = -(T - 1)
@@ -98,7 +83,6 @@ class SelfAttention(nn.Module):
         return RP
 
     def forward(self, x):
-        """x: [T, input_size] -> (y [T, input_size], att_weights [T, T])."""
         outputs = []
         for head in range(self.heads):
             K = self.Wk[head](x)
@@ -127,7 +111,6 @@ class SelfAttention(nn.Module):
 class MultiAttention(nn.Module):
     def __init__(self, input_size=1024, output_size=1024, freq=10000, pos_enc=None,
                  num_segments=None, heads=1, fusion=None):
-        """Attention toàn cục + attention cục bộ theo từng đoạn video, rồi hợp nhất (fusion)."""
         super(MultiAttention, self).__init__()
 
         # Global Attention, considering differences among all frames
@@ -149,7 +132,6 @@ class MultiAttention(nn.Module):
             assert self.fusion in self.permitted_fusions, f"Fusion method must be: {*self.permitted_fusions,}"
 
     def forward(self, x):
-        """x: [T, input_size] -> (weighted_value [T, input_size], attn_weights [T, T])."""
         weighted_value, attn_weights = self.attention(x)  # global attention
 
         if self.num_segments is not None and self.fusion is not None:
@@ -182,7 +164,6 @@ class MultiAttention(nn.Module):
 class PGL_SUM(nn.Module):
     def __init__(self, input_size=1024, output_size=1024, freq=10000, pos_enc=None,
                  num_segments=None, heads=1, fusion=None):
-        """Mô hình PGL-SUM gốc: nhận [T, input_size], trả về (điểm [1, T] trong [0, 1], trọng số attention)."""
         super(PGL_SUM, self).__init__()
 
         self.attention = MultiAttention(input_size=input_size, output_size=output_size, freq=freq,
@@ -218,7 +199,6 @@ class PGL_SUM(nn.Module):
 
 @register_model("pgl_sum")
 class PGLSum(nn.Module):
-    """Lớp bọc theo giao diện chung của khung: (B, T, D) -> (B, T) trong [0, 1]."""
 
     def __init__(self, input_dim: int, num_segments: int = 4, heads: int = 8, fusion: str = "add",
                  pos_enc: str = "absolute", freq: int = 10000, init_type: str = "xavier"):
@@ -235,7 +215,6 @@ class PGLSum(nn.Module):
 
     @staticmethod
     def _init_weights(net, init_type="xavier", init_gain=1.4142):
-        """Khởi tạo trọng số như Solver.init_weights của repo gốc (xavier, bias = 0.1)."""
         for name, param in net.named_parameters():
             if "weight" in name and "norm" not in name:
                 if init_type == "normal":
@@ -252,6 +231,5 @@ class PGLSum(nn.Module):
                 nn.init.constant_(param, 0.1)
 
     def forward(self, visual_features, text_features=None):
-        # visual_features: (B, T, D). Mô hình gốc xử lý từng video [T, D] nên lặp theo B.
         scores = [self.core(video)[0].view(-1) for video in visual_features]
-        return torch.stack(scores)  # (B, T)
+        return torch.stack(scores)

@@ -41,15 +41,6 @@ python evaluation/choose_best_epoch.py Summaries/PGL-SUM/exp1 TVSum
    dòng "Average Fscore" bị chia cho 5 nên lấy dòng "Split: 0" (59.86 = 11.972 x 5).
 9. Khi dùng Tee-Object, PowerShell tô đỏ thanh tiến trình tqdm; chương trình vẫn chạy bình thường.
 
-## Việc tiếp theo
-Bọc phần mô hình vào src/models/pgl_sum.py theo giao diện chung (đầu vào (B, T, D), đầu ra (B, T)).
-
-
-## Chốt repo (22/12/2026)
-
-Chốt PGL-SUM làm repo baseline chính: đã chạy được bản gốc trên TVSum (F1 nguyên bản 59.86).
-Không dùng DSNet, không phải đổi repo.
-
 ## Bọc model vào khung
 
 - File: `src/models/pgl_sum.py` (đăng ký `@register_model("pgl_sum")`), cấu hình `configs/model/pgl_sum.yaml`,
@@ -77,12 +68,7 @@ Không dùng DSNet, không phải đổi repo.
 | Chọn epoch | Chọn theo loss huấn luyện (`choose_best_epoch.py`) | Epoch cuối | Khác; có thể làm F1 lệch |
 | Số bước cập nhật mỗi epoch | int(số video train / batch_size) | Gom đủ batch_size video rồi cập nhật | Với khoảng 40 video train và batch 40: 1 bước mỗi epoch, giống nhau |
 
-Lệnh dự kiến khi chạy TVSum fold 0 với cấu hình gần repo gốc (ngày 23/12):
-
-    python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40 evaluation.fold=0
-
-
-## 23/12/2026 So sánh F1 TVSum, split 0
+## So sánh F1 TVSum, split 0
 | Cấu hình | F1 |
 |---|---|
 | Repo gốc, epoch chọn theo loss | 59.86 |

@@ -1,4 +1,3 @@
-﻿"""Doi ten video TVSum thanh video_N.mp4 theo so khung hinh, luu bang anh xa."""
 import glob, json, os
 import cv2, h5py
 

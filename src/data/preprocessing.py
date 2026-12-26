@@ -1,4 +1,3 @@
-"""Chia fold theo video. Fold được lưu ra file JSON để mọi model dùng chung một cách chia."""
 import json
 from pathlib import Path
 
@@ -25,7 +24,6 @@ def make_kfold_splits(keys, k: int = 5, seed: int = 42) -> list:
 
 
 def _normalize_split_entry(entry: dict) -> dict:
-    """Chấp nhận cả định dạng {train, test} lẫn {train_keys, test_keys} của các repo công bố."""
     if "train" in entry and "test" in entry:
         return {"train": list(entry["train"]), "test": list(entry["test"])}
     if "train_keys" in entry and "test_keys" in entry:
@@ -35,7 +33,6 @@ def _normalize_split_entry(entry: dict) -> dict:
 
 
 def load_or_create_splits(keys, k: int, seed: int, split_path) -> list:
-    """Đọc file split nếu có; nếu chưa có thì tạo rồi lưu lại tại split_path."""
     split_path = Path(split_path)
     keyset = set(keys)
     if split_path.exists():

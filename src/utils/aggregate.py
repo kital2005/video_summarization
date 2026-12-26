@@ -1,4 +1,3 @@
-"""Tổng hợp mọi metrics.json trong outputs/ thành bảng CSV và Markdown."""
 import json
 
 import pandas as pd
@@ -17,7 +16,7 @@ def collect_runs(root) -> pd.DataFrame:
             continue
         tr = m.get("train", {})
         coverage = m.get("coverage")
-        if coverage is None:  # kết quả cũ chưa có trường coverage: tính từ các fold
+        if coverage is None:
             ratios = [f.get("summary_ratio") for f in m.get("per_fold", []) if f.get("summary_ratio") is not None]
             coverage = sum(ratios) / len(ratios) if ratios else None
         rows.append(
@@ -60,8 +59,6 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
         return df
     df.to_csv(root / "summary_runs.csv", index=False)
 
-    # Chỉ gộp các lần chạy cùng cấu hình (khác seed thì gộp để tính trung bình ± độ lệch chuẩn);
-    # khác ngân sách hoặc modality là thí nghiệm khác nên không được gộp chung.
     keys = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "folds", "budget", "modality"]
     g = df.groupby(keys, dropna=False)
     table = g.agg(
@@ -84,7 +81,6 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
     table["Budget (%)"] = table["budget"].map(lambda v: "-" if v != v else f"{v*100:.0f}")
     table["Thời gian train (s)"] = table["train_time_sec"].map(lambda v: f"{v:.1f}")
     table = table.rename(columns={"model": "Model", "dataset": "Dataset"})
-    # Ba cột đầu theo mẫu bảng của đề (Model, Dataset, F1, Spearman, Kendall) + Coverage; sau đó là cấu hình
     out = table[
         ["Model", "Dataset", "F1 (%)", "Spearman", "Kendall", "Coverage (%)",
          "Budget (%)", "runs", "model_params", "lr", "batch_size", "epochs", "Thời gian train (s)", "num_params"]

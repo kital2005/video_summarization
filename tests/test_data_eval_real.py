@@ -1,4 +1,3 @@
-"""Kiểm thử độ đo trên TVSum thật (tự bỏ qua nếu chưa có file h5)."""
 from pathlib import Path
 
 import numpy as np

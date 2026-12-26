@@ -1,11 +1,3 @@
-"""Đăng ký và tạo model theo tên trong config. Thêm model mới KHÔNG cần sửa file này:
-chỉ cần dùng decorator @register_model("tên") trong file model mới rồi import nó ở
-src/models/__init__.py.
-
-Giao diện bắt buộc của mọi model:
-    __init__(self, input_dim: int, **params)
-    forward(self, visual_features, text_features=None) -> Tensor (B, T) điểm trong [0, 1]
-"""
 MODEL_REGISTRY = {}
 
 

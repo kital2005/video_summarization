@@ -1,6 +1,6 @@
 # Mô hình và huấn luyện
 
-> Chủ sở hữu: thành viên C. Số liệu chính lấy từ `docs/results.md` (lần chạy chính thức, commit `a838f13`).
+Số liệu chính lấy từ `docs/results.md` (lần chạy chính thức, commit `a838f13`).
 
 ## 1. Mô hình baseline: PGL-SUM
 
@@ -121,7 +121,7 @@ ROOT=outputs/official_v2 bash experiments/run_official.sh
 ```
 
 Script mặc định chạy pgl_sum với một seed (`PGL_SEEDS="42"`, `PGL_EP=200`); muốn 3 seed thì đặt `PGL_SEEDS="42 43 44"`.
-Commit và ngày chạy được ghi trong `outputs/official_v2/official_run_info.txt`. Thư viện theo `requirements.txt`. Mỗi run lưu `config.yaml`, `metrics.json`, `log.txt`, `predictions.npz` (cách đặt tên thư mục run: xem README mục 5);
+Commit và ngày chạy được ghi trong `outputs/official_v2/official_run_info.txt`. Thư viện theo `requirements.txt`. Mỗi run lưu `config.yaml`, `metrics.json`, `log.txt`, `predictions.npz` (cách đặt tên thư mục run: xem README);
 bảng tổng hợp bằng `python scripts/aggregate_results.py`. Thư mục `outputs/` không đưa lên git, để trên ổ chung.
 
 Phép đối chiếu với repo gốc (mục 4) dùng lệnh:
