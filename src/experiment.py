@@ -48,8 +48,32 @@ def check_modality(modality: str) -> None:
         )
 
 
+# Giá trị duy nhất hiện được hỗ trợ của các điểm mở rộng
+EXTENSION_DEFAULTS = {
+    "model.representation.type": "direct",
+    "model.alignment.type": "none",
+    "model.fusion.type": "none",
+    "model.temporal.type": "none",
+    "distillation.enabled": False,
+    "selection.method": "knapsack",
+    "train.loss_weights.task": 1.0,
+    "train.loss_weights.align": 0.0,
+    "train.loss_weights.disentangle": 0.0,
+    "train.loss_weights.kd": 0.0,
+}
+MODEL_EXTENSIONS = ("representation", "alignment", "fusion", "temporal")
+
+
+def check_extensions(cfg) -> None:
+    for key, default in EXTENSION_DEFAULTS.items():
+        value = OmegaConf.select(cfg, key, default=default)
+        if value != default:
+            raise NotImplementedError(f"{key}={value} chưa được triển khai trong Bài 1")
+
+
 def run_experiment(cfg) -> dict:
     check_modality(str(cfg.modality))
+    check_extensions(cfg)
     overrides = list(HydraConfig.get().overrides.task) if HydraConfig.initialized() else []
     run_name = build_run_name(cfg.dataset.name, cfg.model.name, cfg.train.epochs, cfg.seed, overrides)
     run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name, run_name)
@@ -79,7 +103,9 @@ def run_experiment(cfg) -> dict:
     fold_ids = list(range(len(splits))) if cfg.evaluation.fold < 0 else [int(cfg.evaluation.fold)]
     logger.info(f"Split: {split_path.name}; chạy các fold: {fold_ids}")
 
-    model_cfg = OmegaConf.to_container(cfg.model, resolve=True)
+    model_cfg = {
+        k_: v for k_, v in OmegaConf.to_container(cfg.model, resolve=True).items() if k_ not in MODEL_EXTENSIONS
+    }
     video_dir = resolve_path(cfg.dataset.video_dir) if cfg.dataset.video_dir else None
     budget, eval_metric = float(cfg.evaluation.budget), cfg.dataset.eval_metric
 

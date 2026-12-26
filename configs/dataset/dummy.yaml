@@ -6,3 +6,6 @@ feature_type: synthetic
 feature_dim: 64
 eval_metric: avg
 cache: true
+text_feature_type: roberta           # dùng khi modality=video_text
+text_dim: 768
+text_h5_path: null

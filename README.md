@@ -87,3 +87,5 @@ Ví dụ model nhỏ: `src/models/linear.py` ở nhánh `test/add-linear-model`.
 ## Phần TEXT
 
 Chưa làm. Đã chừa `text_features` trong dữ liệu và model, `src/features/text_encoder.py` và tham số `modality`.
+
+Tham số cho các bài sau (`representation`, `alignment`, `fusion`, `temporal`, `distillation`, `selection`, `loss_weights`) đã khai báo trong `configs/default.yaml` ở trạng thái tắt; bật lên sẽ báo chưa triển khai.
