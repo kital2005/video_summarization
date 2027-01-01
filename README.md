@@ -15,32 +15,75 @@ Khung chạy thí nghiệm tóm tắt video trên SumMe và TVSum bằng dòng l
 
 ## Cài đặt
 
-Cần Python 3.10 - 3.12 và Git.
+Cần Python 3.12 và Git.
 
 ```bash
+git clone https://github.com/kital2005/video_summarization.git
+cd video_summarization
 python -m venv .venv
-source .venv/Scripts/activate      # Linux/macOS: source .venv/bin/activate
+```
+
+Kích hoạt môi trường, chọn đúng dòng theo cửa sổ lệnh đang dùng:
+
+| Cửa sổ lệnh | Lệnh |
+| --- | --- |
+| Git Bash | `source .venv/Scripts/activate` |
+| PowerShell | `.venv\Scripts\Activate.ps1` |
+| Linux, macOS | `source .venv/bin/activate` |
+
+PowerShell báo không cho chạy script thì gõ trước: `Set-ExecutionPolicy -Scope Process Bypass`.
+
+```bash
 pip install -r requirements.txt
 python -m pytest tests -q
 ```
+
+Đã chạy thử trên Windows với Python 3.12.5, torch 2.16.0, numpy 2.5.5, scipy 1.18.1, pandas 3.1.2, h5py 3.16.0, hydra-core 1.3.8,
+omegaconf 2.3.1, opencv-python-headless 5.1.0.95, imageio-ffmpeg 0.8.2. Máy không có GPU phù hợp thì thêm `device=cpu` vào lệnh chạy.
 
 ## Dữ liệu
 
 File h5 lấy từ [PGL-SUM](https://github.com/mpalaourg/PGL-SUM) (thư mục `data/`), không đưa lên git.
 
-| Dữ liệu | Đặt vào |
+| File | Đặt vào |
 | --- | --- |
 | `eccv16_dataset_tvsum_google_pool5.h5` | `datasets/tvsum/` |
 | `eccv16_dataset_summe_google_pool5.h5` | `datasets/summe/` |
-| Video SumMe ([SumMe.zip](https://data.vision.ee.ethz.ch/cvl/SumMe/SumMe.zip)) | `datasets/summe/video/` |
-| Video TVSum ([yalesong/tvsum](https://github.com/yalesong/tvsum)), rồi chạy `python src/data/map_videos.py` | `datasets/tvsum/video/` |
 
-Video chỉ cần khi muốn xuất video tóm tắt. Chưa có dữ liệu thì thử bằng dữ liệu giả:
+Có file h5 là huấn luyện và đánh giá được. Chưa có thì thử bằng dữ liệu giả:
 
 ```bash
 python scripts/make_dummy_data.py
 python main.py dataset=dummy
 ```
+
+### Đưa video vào để xuất video tóm tắt
+
+Chương trình tìm video gốc theo tên video trong file h5, nhận đuôi `.mp4`, `.avi`, `.mkv`, `.webm`, `.mov`.
+
+**SumMe**
+
+1. Tải và giải nén [SumMe.zip](https://data.vision.ee.ethz.ch/cvl/SumMe/SumMe.zip).
+2. Chép các file video vào `datasets/summe/video/`, giữ nguyên tên, ví dụ `Cockpit_Landing.mp4`.
+
+**TVSum**
+
+1. Tải `tvsum50_ver_1_1.tgz` theo hướng dẫn ở [yalesong/tvsum](https://github.com/yalesong/tvsum) và giải nén.
+2. Chép video vào `datasets/tvsum/video/`.
+3. Đổi tên theo khóa trong h5:
+   - đủ 50 video: chạy `python src/data/map_videos.py`;
+   - chỉ có vài video: tự đổi tên theo `datasets/tvsum/video_map.json`, ví dụ `3eYKfiOEJNs.mp4` thành `video_14.mp4`.
+
+**Chạy và lấy kết quả**
+
+```bash
+python main.py dataset=summe model=baseline output.max_videos_per_fold=5
+```
+
+Video tóm tắt (có tiếng nếu video gốc có tiếng) nằm trong `summary_videos/` của thư mục kết quả. Mỗi video chỉ được tóm tắt ở
+fold mà nó thuộc phần test. `output.max_videos_per_fold` là số video tối đa xuất ở mỗi fold, mặc định 2.
+
+Chương trình chỉ nhận video thuộc SumMe và TVSum, vì video cần có đặc trưng và phân đoạn trong file h5.
 
 ## Chạy
 
@@ -54,10 +97,29 @@ python main.py dataset=tvsum model=baseline preprocess=smooth preprocess.window=
 python main.py dataset=tvsum model=baseline train.early_stopping.enabled=true train.early_stopping.patience=10
 python main.py --multirun dataset=tvsum preprocess=none,subsample,smooth,zscore,minmax
 python main.py --multirun dataset=tvsum train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
-bash experiments/run_official.sh   # toàn bộ thí nghiệm, 6,5 - 8 giờ trên CPU
 ```
 
-Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Các tham số khác xem trong `configs/`.
+Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Danh sách đầy đủ 63 tham số và ý nghĩa: [docs/parameters.md](docs/parameters.md).
+
+### Thí nghiệm chính thức
+
+```bash
+bash experiments/run_official.sh                 # tất cả các nhóm, khoảng 11 - 13 giờ trên CPU
+bash experiments/run_official.sh lr hidden       # chỉ chạy nhóm được chọn
+```
+
+Trong mỗi nhóm chỉ đổi một giá trị, các giá trị còn lại giữ như mặc định (batch size 8, lr 1e-4, 100 epoch, weight decay 0, 5 fold).
+
+| Nhóm | Giá trị thay đổi |
+| --- | --- |
+| `tien_xu_ly` | `preprocess`: none, subsample, smooth, zscore, minmax |
+| `lr` | `train.lr`: 5e-5, 1e-4, 5e-4 |
+| `hidden` | `model.hidden_dim`: 128, 256 |
+| `mo_hinh` | `model`: baseline, mlp, pgl_sum (seed 42, 43, 44) |
+| `summe` | baseline trên SumMe, xuất video tóm tắt |
+| `pgl_goc` | pgl_sum theo cấu hình và cách chia của repo gốc, chỉ để đối chiếu |
+
+Kết quả nằm trong `outputs/official_v3`. Dừng giữa chừng thì chạy lại cùng lệnh, những lần đã xong sẽ được bỏ qua.
 
 ## Tiền xử lý
 
