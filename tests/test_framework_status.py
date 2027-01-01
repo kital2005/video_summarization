@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 from omegaconf import OmegaConf
 
 from src import experiment
@@ -32,7 +33,8 @@ class FakeDataset:
         user_summary[:, -10:] = 1
         meta = {"cps": cps, "n_frames": N_FRAMES, "nfps": np.full(len(cps), 10),
                 "picks": np.arange(0, N_FRAMES, STEP), "gtscore": gtscore, "user_summary": user_summary}
-        return [{"video_key": k, "video_name": k, "segment_metadata": meta} for k in keys]
+        features = torch.from_numpy(np.ones((N_FRAMES // STEP, 4), dtype=np.float32))
+        return [{"video_key": k, "video_name": k, "visual_features": features, "segment_metadata": meta} for k in keys]
 
 
 class FakeModel:
@@ -47,11 +49,11 @@ class FakeTrainer:
     def __init__(self, *args, **kwargs):
         pass
 
-    def fit(self, samples):
+    def fit(self, samples, val_samples):
         type(self).fits += 1
         if self.error is not None and self.fits == 3:
             raise self.error
-        return {"loss": [0.2, 0.1], "train_time_sec": 1.0}
+        return {"loss": [0.2, 0.1], "epochs_run": 2, "best_epoch": 2, "train_time_sec": 1.0}
 
     def predict(self, sample):
         return sample["segment_metadata"]["gtscore"]
@@ -64,6 +66,7 @@ def run(tmp_path, monkeypatch):
     cfg = OmegaConf.load("configs/default.yaml")
     cfg.pop("hydra")
     cfg.dataset = OmegaConf.load("configs/dataset/dummy.yaml")
+    cfg.preprocess = {"name": "none"}
     cfg.dataset.h5_path = str(h5_path)
     cfg.model.name = "fake"
     cfg.device = "cpu"
@@ -78,8 +81,10 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setattr(experiment, "build_model", lambda *args, **kwargs: FakeModel())
     monkeypatch.setattr(experiment, "Trainer", RunTrainer)
 
-    def _run(error=None):
+    def _run(error=None, **changes):
         RunTrainer.error = error
+        for key, value in changes.items():
+            OmegaConf.update(cfg, key.replace("__", "."), value)
         if error is None:
             experiment.run_experiment(cfg)
         else:
@@ -153,3 +158,19 @@ def test_every_log_line_has_date_and_time(tmp_path):
     get_logger("test_log")
     line = (tmp_path / "log.txt").read_text(encoding="utf-8")
     assert re.match(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| INFO \| bắt đầu", line)
+
+
+def test_validation_videos_are_separate_from_train_and_test(run):
+    run_dir = run(train__early_stopping__enabled=True)
+    for k in range(5):
+        fold = _read(run_dir / f"metrics_fold{k}.json")
+        train, val, test = set(fold["train_videos"]), set(fold["val_videos"]), {v["video"] for v in fold["per_video"]}
+        assert (len(train), len(val), len(test)) == (6, 2, 2)
+        assert train | val | test == set(FakeDataset.keys)
+
+
+def test_subsampled_run_is_evaluated_on_original_length(run):
+    run_dir = run(preprocess={"name": "subsample", "stride": 3})
+    with np.load(run_dir / "predictions.npz") as predictions:
+        assert {len(predictions[k]) for k in predictions.files} == {N_FRAMES // STEP}
+    assert _read(run_dir / "metrics.json")["preprocess"] == {"name": "subsample", "stride": 3}

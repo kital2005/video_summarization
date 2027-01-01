@@ -4,8 +4,21 @@ import pandas as pd
 
 from .paths import resolve_path
 
-CONFIG_KEYS = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "weight_decay", "optimizer", "loss",
-               "grad_clip", "folds", "split_file", "budget", "modality"]
+CONFIG_KEYS = ["dataset", "model", "model_params", "preprocess", "lr", "batch_size", "epochs", "weight_decay",
+               "optimizer", "loss", "grad_clip", "early_stopping", "folds", "split_file", "budget", "modality"]
+
+
+def _describe(params: dict) -> str:
+    return ", ".join(f"{k}={v}" for k, v in sorted(params.items()))
+
+
+def _describe_preprocess(cfg: dict) -> str:
+    params = _describe({k: v for k, v in cfg.items() if k != "name"})
+    return cfg.get("name", "none") + (f" ({params})" if params else "")
+
+
+def _describe_early_stopping(cfg: dict) -> str:
+    return _describe({k: v for k, v in cfg.items() if k != "enabled"}) if cfg.get("enabled") else "off"
 
 
 def collect_runs(root) -> pd.DataFrame:
@@ -28,7 +41,8 @@ def collect_runs(root) -> pd.DataFrame:
                 "run": str(mpath.parent.relative_to(root)),
                 "dataset": m.get("dataset"),
                 "model": m.get("model"),
-                "model_params": ", ".join(f"{k}={v}" for k, v in sorted(m.get("model_params", {}).items())),
+                "model_params": _describe(m.get("model_params", {})),
+                "preprocess": _describe_preprocess(m.get("preprocess", {})),
                 "lr": tr.get("lr"),
                 "batch_size": tr.get("batch_size"),
                 "epochs": tr.get("epochs"),
@@ -36,6 +50,7 @@ def collect_runs(root) -> pd.DataFrame:
                 "optimizer": tr.get("optimizer"),
                 "loss": tr.get("loss"),
                 "grad_clip": tr.get("grad_clip"),
+                "early_stopping": _describe_early_stopping(tr.get("early_stopping", {})),
                 "modality": m.get("modality", "video"),
                 "budget": ev.get("budget"),
                 "seed": m.get("seed"),
@@ -92,8 +107,9 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
     table = table.rename(columns={"model": "Model", "dataset": "Dataset"})
     out = table[
         ["Model", "Dataset", "F1 (%)", "Spearman", "Kendall", "Coverage (%)",
-         "Budget (%)", "runs", "seeds", "model_params", "lr", "batch_size", "epochs", "weight_decay", "optimizer",
-         "loss", "grad_clip", "folds", "split_file", "modality", "Thời gian train (s)", "num_params"]
+         "Budget (%)", "runs", "seeds", "model_params", "preprocess", "lr", "batch_size", "epochs", "weight_decay",
+         "optimizer", "loss", "grad_clip", "early_stopping", "folds", "split_file", "modality", "Thời gian train (s)",
+         "num_params"]
     ]
     out.to_csv(root / "summary.csv", index=False)
     md = _md_table(out)

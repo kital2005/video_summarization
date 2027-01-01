@@ -30,7 +30,8 @@ def _clean(o):
 
 
 _SHORT = {"lr": "lr", "batch_size": "bs", "weight_decay": "wd", "hidden_dim": "h", "dropout": "do",
-          "budget": "b", "folds": "k", "fold": "fold", "split_seed": "split", "optimizer": "", "loss": ""}
+          "budget": "b", "folds": "k", "fold": "fold", "split_seed": "split", "optimizer": "", "loss": "",
+          "patience": "pat", "val_ratio": "val", "min_delta": "md", "window": "w", "stride": "st"}
 _MAX_TAGS = 60  # giới hạn độ dài để đường dẫn trên Windows không quá dài
 
 
@@ -39,8 +40,12 @@ def changed_tags(overrides) -> str:
     for item in overrides or []:
         key, sep, value = str(item).lstrip("+").partition("=")
         group, _, leaf = key.rpartition(".")
-        skip = key in ("train.epochs", "evaluation.export_video")
-        if not sep or group.split(".")[0] not in ("train", "model", "evaluation") or skip:
+        skip = key in ("train.epochs", "evaluation.export_video", "train.early_stopping.enabled")
+        if key == "preprocess" and value != "none":
+            tags.append(value)
+        if key == "train.early_stopping.enabled" and value.lower() == "true":
+            tags.append("es")
+        if not sep or group.split(".")[0] not in ("train", "model", "evaluation", "preprocess") or skip:
             continue
         tag = re.sub(r"[^A-Za-z0-9.-]+", "-", f"{_SHORT.get(leaf, leaf)}{value}").strip("-.")
         if tag:

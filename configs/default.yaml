@@ -1,6 +1,7 @@
 defaults:
   - dataset: tvsum
   - model: baseline
+  - preprocess: none
   - _self_
   - override hydra/job_logging: disabled
   - override hydra/hydra_logging: disabled
@@ -29,6 +30,7 @@ model:
 
 distillation:
   enabled: false
+  method: none
   teacher_ckpt: null
   temperature: 4.0
 
@@ -46,6 +48,11 @@ train:
   loss: mse
   grad_clip: 5.0
   log_every: 10
+  early_stopping:
+    enabled: false
+    patience: 10      # dừng nếu loss validation không giảm sau số epoch này
+    min_delta: 0.0    # mức giảm tối thiểu để tính là tốt hơn
+    val_ratio: 0.2    # phần video train tách ra làm validation
   loss_weights:
     task: 1.0
     align: 0.0

@@ -2,7 +2,17 @@
 
 Số liệu chính lấy từ `docs/results.md` (lần chạy chính thức, commit `a838f13`).
 
-## 1. Mô hình baseline: PGL-SUM
+## 1. Các mô hình
+
+Baseline của nhóm là **BiLSTM** (`model=baseline`). `mlp` và `pgl_sum` là hai mô hình dùng để so sánh với baseline.
+
+| Model | File | Lớp |
+|---|---|---|
+| `baseline` | `src/models/baseline.py` | `BiLSTMScorer` |
+| `mlp` | `src/models/mlp.py` | `MLPScorer` |
+| `pgl_sum` | `src/models/pgl_sum.py` | `PGLSumScorer` |
+
+### PGL-SUM
 
 PGL-SUM (Apostolidis, Balaouras, Mezaris, Patras, "Combining Global and Local Attention with Positional
 Encoding for Video Summarization", IEEE ISM 2021) là mô hình tóm tắt video có giám sát: nhận đặc trưng thị giác
@@ -12,7 +22,7 @@ Kiến trúc (theo mã nguồn của tác giả):
 
 1. **Attention toàn cục**: 8 đầu, tính quan hệ giữa mọi cặp đoạn trong video, cộng mã hóa vị trí tuyệt đối (hàm sin/cos).
 2. **Attention cục bộ**: video được chia thành 4 đoạn liên tiếp, mỗi đoạn có attention riêng (4 đầu); kết quả
-   được chuẩn hóa L2 rồi hợp nhất với đầu ra toàn cục bằng phép cộng (fusion "add").
+   được chuẩn hóa L2 rồi hợp nhất với đầu ra toàn cục bằng phép cộng (`model.attn_fusion=add`).
 3. **Phần hồi quy**: cộng residual, dropout 0.5, LayerNorm, rồi hai lớp tuyến tính (1024 → 1024 → 1) với ReLU,
    dropout, LayerNorm và sigmoid để ra điểm quan trọng.
 
@@ -21,19 +31,16 @@ Mô hình có 9.443.329 tham số trong khung (README của tác giả ghi 9.44 
 **Nguồn và giấy phép.** Mã lấy từ https://github.com/e-apostolidis/PGL-SUM, commit `81d0d6d`. Giấy phép chỉ cho học thuật,
 phi thương mại; thông báo bản quyền được giữ ở đầu file `src/models/pgl_sum.py`.
 
-**Cách đưa vào khung.** Phần mô hình giữ nguyên; chỉ thêm lớp bọc `PGLSum` (đăng ký `@register_model("pgl_sum")`)
+**Cách đưa vào khung.** Phần mô hình giữ nguyên; chỉ thêm lớp bọc `PGLSumScorer` (đăng ký `@register_model("pgl_sum")`)
 nhận đầu vào `(B, T, D)` và trả `(B, T)`, `input_dim` lấy từ dữ liệu, khởi tạo trọng số xavier đặt trong `__init__`.
 Hai thay đổi nhỏ khác: gộp các import vào một file, và bỏ qua đoạn rỗng khi video quá ngắn. Xem `src/models/NOTES.md`.
 
-**Hai model so sánh có sẵn trong khung** (cùng giao diện, đăng ký trong `src/models/baseline.py`):
+### BiLSTM và MLP
 
 - `mlp`: hai lớp tuyến tính (D → 256 → 1) với ReLU và dropout 0.2, chấm điểm từng đoạn độc lập, không dùng thông tin
   các đoạn lân cận (262.657 tham số khi D = 1024).
 - `baseline`: BiLSTM một lớp (hidden 256) cộng lớp đầu ra hai tầng; xử lý chuỗi đoạn theo thứ tự thời gian
   (2.757.121 tham số khi D = 1024).
-
-Trong báo cáo, "baseline" gồm hai lớp: mô hình đã công bố (PGL-SUM) và hai mô hình nhẹ của khung (`baseline` BiLSTM, `mlp`)
-dùng làm mốc so sánh.
 
 ## 2. Cấu hình huấn luyện
 

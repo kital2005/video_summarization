@@ -111,6 +111,8 @@ def test_same_budget_different_seed_still_merged(tmp_path):
         {"train": {"grad_clip": 1.0}},
         {"folds_run": [0]},
         {"split_file": "tvsum_splits.json"},
+        {"preprocess": {"name": "zscore"}},
+        {"train": {"early_stopping": {"enabled": True, "patience": 5}}},
     ],
 )
 def test_runs_with_different_settings_are_not_merged(tmp_path, changed):
@@ -129,3 +131,13 @@ def test_merged_row_lists_its_seeds(tmp_path):
     for seed in (44, 42, 43):
         _fake_run(tmp_path, "tvsum", "baseline", f"run_{seed}", 0.50, seed=seed)
     assert aggregate(tmp_path, verbose=False)["seeds"].tolist() == ["42,43,44"]
+
+
+def test_table_describes_preprocess_and_early_stopping(tmp_path):
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50, preprocess={"name": "smooth", "window": 5},
+              train={"early_stopping": {"enabled": True, "patience": 5, "val_ratio": 0.2}})
+    _fake_run(tmp_path, "tvsum", "mlp", "run_001", 0.50, train={"early_stopping": {"enabled": False, "patience": 5}})
+    table = aggregate(tmp_path, verbose=False).set_index("Model")
+    assert table.loc["baseline", "preprocess"] == "smooth (window=5)"
+    assert table.loc["baseline", "early_stopping"] == "patience=5, val_ratio=0.2"
+    assert table.loc["mlp", "preprocess"] == "none" and table.loc["mlp", "early_stopping"] == "off"

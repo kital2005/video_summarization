@@ -8,7 +8,7 @@ Khung chạy thí nghiệm tóm tắt video trên SumMe và TVSum bằng dòng l
 | --- | --- |
 | `main.py`, `src/experiment.py`, `src/utils/` | chạy thí nghiệm, lưu và tổng hợp kết quả |
 | `configs/` | cấu hình |
-| `src/data/`, `datasets/` | đọc dữ liệu, chia fold |
+| `src/data/`, `datasets/` | đọc dữ liệu, tiền xử lý, chia fold |
 | `src/features/`, `src/models/`, `src/training/` | đặc trưng, model, huấn luyện |
 | `src/evaluation/` | độ đo, video tóm tắt |
 | `experiments/`, `scripts/` | kịch bản chạy, công cụ phụ |
@@ -50,11 +50,42 @@ python main.py dataset=tvsum model=mlp train.lr=0.0005 train.epochs=50 train.bat
 python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40
 python main.py dataset=summe model=baseline train.epochs=40 evaluation.export_video=true
 python main.py dataset=tvsum model=baseline evaluation.folds=10   # 10 fold thay cho 5 fold
+python main.py dataset=tvsum model=baseline preprocess=smooth preprocess.window=7
+python main.py dataset=tvsum model=baseline train.early_stopping.enabled=true train.early_stopping.patience=10
+python main.py --multirun dataset=tvsum preprocess=none,subsample,smooth,zscore,minmax
 python main.py --multirun dataset=tvsum train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
 bash experiments/run_official.sh   # toàn bộ thí nghiệm, 6,5 - 8 giờ trên CPU
 ```
 
 Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Các tham số khác xem trong `configs/`.
+
+## Tiền xử lý
+
+Chọn bằng `preprocess=<tên>`. Mọi cách đều tính riêng trên từng video nên không làm rò rỉ dữ liệu giữa train và test.
+
+| Tên | Cách làm | Tham số |
+| --- | --- | --- |
+| `none` | giữ nguyên đặc trưng trong h5 (mặc định) | |
+| `subsample` | lấy mẫu thưa hơn theo thời gian | `preprocess.stride` (2) |
+| `smooth` | trung bình trượt theo thời gian | `preprocess.window` (5, số lẻ) |
+| `zscore` | đưa từng chiều về trung bình 0, độ lệch chuẩn 1 | |
+| `minmax` | đưa từng chiều về [0, 1] | |
+
+Đặc trưng trong h5 đã được lấy mẫu mỗi 15 khung hình, trích bằng GoogLeNet và chuẩn hóa L2 sẵn. Với `subsample`, điểm dự đoán
+được trải lại về đủ độ dài ban đầu trước khi đánh giá. Thêm cách mới: viết lớp trong `src/data/preprocessing.py`, gắn
+`@register_preprocessor("ten")` và tạo `configs/preprocess/ten.yaml`.
+
+## Early stopping
+
+Mặc định tắt. Khi bật, chương trình tách một phần video train làm validation (không dùng video test), dừng khi loss validation
+không giảm sau `patience` epoch và dùng lại trọng số của epoch tốt nhất.
+
+| Tham số `train.early_stopping.*` | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `enabled` | `false` | bật hoặc tắt |
+| `patience` | 10 | số epoch chờ trước khi dừng |
+| `min_delta` | 0.0 | mức giảm tối thiểu để tính là tốt hơn |
+| `val_ratio` | 0.2 | phần video train dùng làm validation |
 
 ## Kết quả
 
@@ -105,4 +136,4 @@ Số liệu nhóm đã chạy: [docs/results.md](docs/results.md).
 
 ## Mở rộng
 
-Phần TEXT chưa làm. Đã chừa `text_features`, `src/features/text_encoder.py`, tham số `modality` và các tham số cho bài sau trong `configs/default.yaml` (đang tắt).
+Phần TEXT và chưng cất tri thức (`distillation.*`) chưa làm; đặt tham số khác giá trị mặc định thì chương trình báo lỗi. Đã chừa `text_features`, `src/features/text_encoder.py`, tham số `modality` và các tham số cho bài sau trong `configs/default.yaml` (đang tắt).

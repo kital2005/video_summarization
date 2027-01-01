@@ -3,6 +3,7 @@ import time
 import numpy as np
 import torch
 
+from .early_stopping import EarlyStopping
 from .losses import build_loss, make_target
 
 
@@ -34,12 +35,26 @@ class Trainer:
         self.optimizer.step()
         self.optimizer.zero_grad()
 
-    def fit(self, samples: list) -> dict:
+    def _loss(self, sample: dict) -> torch.Tensor:
+        x = sample["visual_features"].unsqueeze(0).to(self.device)
+        y = make_target(sample["segment_metadata"]["gtscore"]).to(self.device)
+        pred = self.model(x, sample.get("text_features")).squeeze(0)
+        return self.loss_fn(pred, y)
+
+    @torch.no_grad()
+    def validate(self, samples: list) -> float:
+        self.model.eval()
+        loss = sum(float(self._loss(s).item()) for s in samples) / len(samples)
+        self.model.train()
+        return loss
+
+    def fit(self, samples: list, val_samples: list = None) -> dict:
         c = self.cfg
         usable = [s for s in samples if s["segment_metadata"].get("gtscore") is not None]
         if not usable:
             raise ValueError("Không có video nào có gtscore để huấn luyện")
-        history = []
+        stopper = EarlyStopping(c.early_stopping.patience, c.early_stopping.min_delta) if val_samples else None
+        history, val_history = [], []
         t0 = time.time()
         self.model.train()
         self.optimizer.zero_grad()
@@ -47,11 +62,7 @@ class Trainer:
             order = self.rng.permutation(len(usable))
             total, in_batch = 0.0, 0
             for idx in order:
-                s = usable[idx]
-                x = s["visual_features"].unsqueeze(0).to(self.device)
-                y = make_target(s["segment_metadata"]["gtscore"]).to(self.device)
-                pred = self.model(x, s.get("text_features")).squeeze(0)
-                loss = self.loss_fn(pred, y)
+                loss = self._loss(usable[idx])
                 (loss / c.batch_size).backward()
                 total += float(loss.item())
                 in_batch += 1
@@ -62,9 +73,27 @@ class Trainer:
                 self._step()
             avg = total / len(usable)
             history.append(avg)
-            if epoch == 1 or epoch % max(1, c.log_every) == 0 or epoch == c.epochs:
-                self.logger.info(f"  epoch {epoch:>4}/{c.epochs}  loss={avg:.5f}")
-        return {"loss": history, "train_time_sec": time.time() - t0}
+            message = f"  epoch {epoch:>4}/{c.epochs}  loss={avg:.5f}"
+            if stopper:
+                val_history.append(self.validate(val_samples))
+                message += f"  val_loss={val_history[-1]:.5f}"
+                stopper.update(epoch, val_history[-1], self.model)
+            stop = stopper is not None and stopper.should_stop
+            if epoch == 1 or epoch % max(1, c.log_every) == 0 or epoch == c.epochs or stop:
+                self.logger.info(message)
+            if stop:
+                self.logger.info(
+                    f"  early stopping: dừng ở epoch {epoch}, val_loss không giảm sau {stopper.patience} epoch"
+                )
+                break
+
+        info = {"loss": history, "epochs_run": len(history), "best_epoch": len(history)}
+        if stopper:
+            self.model.load_state_dict(stopper.best_state)
+            info.update({"val_loss": val_history, "best_epoch": stopper.best_epoch})
+            self.logger.info(f"  dùng trọng số epoch {stopper.best_epoch}, val_loss={stopper.best_loss:.5f}")
+        info["train_time_sec"] = time.time() - t0
+        return info
 
     @torch.no_grad()
     def predict(self, sample: dict) -> np.ndarray:
