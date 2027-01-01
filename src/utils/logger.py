@@ -12,7 +12,7 @@ def get_logger(name: str = "vsum", log_file=None, level: int = logging.INFO) -> 
         h.close()
         logger.removeHandler(h)
 
-    fmt = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s", "%H:%M:%S")
+    fmt = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s", "%Y-%m-%d %H:%M:%S")
     stream = logging.StreamHandler(sys.stdout)
     stream.setFormatter(fmt)
     logger.addHandler(stream)

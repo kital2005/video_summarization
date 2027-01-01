@@ -58,7 +58,21 @@ Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Các tham số khác xem
 ## Kết quả
 
 Mỗi lần chạy có thư mục riêng `outputs/<dataset>/<model>/<tên run>/`, ví dụ `summe_baseline_ep40_s42_1224_1210`,
-gồm `config.yaml`, `metrics.json`, `predictions.npz`, `train_history.json`, checkpoint, `log.txt` và `summary_videos/`.
+gồm:
+
+| File | Nội dung |
+| --- | --- |
+| `status.json` | trạng thái lần chạy, giờ bắt đầu, giờ kết thúc, các fold đã xong |
+| `log.txt` | nhật ký, mỗi dòng có ngày giờ |
+| `config.yaml` | toàn bộ cấu hình đã dùng |
+| `metrics_fold{k}.json` | kết quả của từng fold, ghi ngay khi fold đó xong (5 fold có 5 file) |
+| `metrics.json` | kết quả trung bình các fold, chỉ có khi chạy xong |
+| `checkpoint_fold{k}.pth` | trọng số model của từng fold |
+| `predictions.npz`, `train_history.json` | điểm dự đoán của từng video, loss theo epoch |
+| `summary_videos/` | video tóm tắt, khi có video gốc |
+
+Trạng thái trong `status.json`: `running` (đang chạy), `done` (đã xong), `interrupted` (bị dừng bằng Ctrl+C),
+`failed` (gặp lỗi, xem `error`). Nếu không còn chạy mà vẫn ghi `running` thì chương trình đã bị tắt đột ngột.
 
 Bảng tổng hợp `outputs/summary.md` và `summary.csv` tự cập nhật sau mỗi lần chạy.
 Số liệu nhóm đã chạy: [docs/results.md](docs/results.md).

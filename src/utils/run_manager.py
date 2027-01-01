@@ -1,5 +1,6 @@
 import json
 import re
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -51,6 +52,10 @@ def build_run_name(dataset_name, model_name, epochs, seed, overrides=None, now=N
     return "_".join(str(p) for p in parts if p)
 
 
+def timestamp() -> str:
+    return datetime.now().isoformat(sep=" ", timespec="seconds")
+
+
 class RunManager:
     def __init__(self, root, dataset_name: str, model_name: str, run_name: str):
         base = resolve_path(root) / dataset_name / model_name
@@ -66,6 +71,7 @@ class RunManager:
                 run_dir = base / f"{run_name}_{n}"
         self.run_dir = run_dir
         self.run_id = run_dir.name
+        self.status = {}
 
     def path(self, name: str) -> Path:
         return self.run_dir / name
@@ -76,3 +82,24 @@ class RunManager:
     def save_json(self, name: str, obj) -> None:
         with open(self.path(name), "w", encoding="utf-8") as f:
             json.dump(_clean(obj), f, indent=2, ensure_ascii=False, allow_nan=False)
+
+    def update_status(self, **fields) -> None:
+        self.status.update(fields)
+        self.save_json("status.json", self.status)
+
+    @contextmanager
+    def track_status(self, logger):
+        self.update_status(status="running", started_at=timestamp(), finished_at=None, folds_done=[], error=None)
+        logger.info("Trạng thái: running")
+        try:
+            yield
+        except KeyboardInterrupt:
+            self.update_status(status="interrupted", finished_at=timestamp())
+            logger.warning("Trạng thái: interrupted")
+            raise
+        except Exception as e:
+            self.update_status(status="failed", finished_at=timestamp(), error=f"{type(e).__name__}: {e}")
+            logger.exception("Trạng thái: failed")
+            raise
+        self.update_status(status="done", finished_at=timestamp())
+        logger.info("Trạng thái: done")

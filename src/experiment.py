@@ -14,7 +14,7 @@ from .models import build_model
 from .training.trainer import Trainer
 from .utils.logger import get_logger
 from .utils.paths import resolve_path
-from .utils.run_manager import RunManager, build_run_name
+from .utils.run_manager import RunManager, build_run_name, timestamp
 from .utils.seed import set_seed
 
 
@@ -78,6 +78,11 @@ def run_experiment(cfg) -> dict:
     run_name = build_run_name(cfg.dataset.name, cfg.model.name, cfg.train.epochs, cfg.seed, overrides)
     run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name, run_name)
     logger = get_logger("vsum", run.path("log.txt"))
+    with run.track_status(logger):
+        return _run(cfg, run, logger)
+
+
+def _run(cfg, run: RunManager, logger) -> dict:
     run.save_config(cfg)
     logger.info(f"Thư mục kết quả: {run.run_dir}")
     logger.info(f"Cấu hình:\n{OmegaConf.to_yaml(cfg, resolve=True)}")
@@ -102,6 +107,7 @@ def run_experiment(cfg) -> dict:
     splits = load_or_create_splits(ds.keys, k, cfg.evaluation.split_seed, split_path)
     fold_ids = list(range(len(splits))) if cfg.evaluation.fold < 0 else [int(cfg.evaluation.fold)]
     logger.info(f"Split: {split_path.name}; chạy các fold: {fold_ids}")
+    run.update_status(folds_planned=fold_ids)
 
     model_cfg = {
         k_: v for k_, v in OmegaConf.to_container(cfg.model, resolve=True).items() if k_ not in MODEL_EXTENSIONS
@@ -130,7 +136,8 @@ def run_experiment(cfg) -> dict:
 
         t0 = time.time()
         preds = {s["video_key"]: trainer.predict(s) for s in test_samples}
-        infer_time += time.time() - t0
+        fold_infer_time = time.time() - t0
+        infer_time += fold_infer_time
 
         per_video, saved = [], 0
         for s in test_samples:
@@ -158,6 +165,23 @@ def run_experiment(cfg) -> dict:
         )
         if cfg.output.save_checkpoint:
             trainer.save_checkpoint(run.path(f"checkpoint_fold{f}.pth"))
+        run.save_json(
+            f"metrics_fold{f}.json",
+            {
+                "run_id": run.run_id,
+                "dataset": cfg.dataset.name,
+                "model": cfg.model.name,
+                "seed": int(cfg.seed),
+                **avg,
+                "finished_at": timestamp(),
+                "train_time_sec": info["train_time_sec"],
+                "inference_time_sec": fold_infer_time,
+                "train_videos": [s["video_name"] for s in train_samples],
+                "per_video": per_video,
+                "loss": info["loss"],
+            },
+        )
+        run.update_status(folds_done=run.status["folds_done"] + [f])
 
     overall = {
         m: float(np.nanmean([p[m] for p in per_fold]))
