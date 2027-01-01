@@ -2,12 +2,15 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.utils.aggregate import aggregate, collect_runs  # noqa: E402
 
 
-def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256, coverage=None, per_fold=None, budget=None):
+def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256, coverage=None, per_fold=None, budget=None,
+              train=None, **extra):
     d = root / dataset / model / run_id
     d.mkdir(parents=True)
     metrics = {
@@ -25,6 +28,8 @@ def _fake_run(root, dataset, model, run_id, f1, lr=0.0001, hidden_dim=256, cover
         "inference_time_sec": 0.5,
         "num_params": 1000,
     }
+    metrics["train"].update(train or {})
+    metrics.update(extra)
     if budget is not None:
         metrics["evaluation"] = {"budget": budget}
     if coverage is not None:
@@ -95,3 +100,32 @@ def test_same_budget_different_seed_still_merged(tmp_path):
     _fake_run(tmp_path, "tvsum", "baseline", "run_002", 0.60, budget=0.15)
     table = aggregate(tmp_path, verbose=False)
     assert len(table) == 1 and table["runs"].iloc[0] == 2
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"train": {"weight_decay": 0.001}},
+        {"train": {"loss": "l1"}},
+        {"train": {"optimizer": "sgd"}},
+        {"train": {"grad_clip": 1.0}},
+        {"folds_run": [0]},
+        {"split_file": "tvsum_splits.json"},
+    ],
+)
+def test_runs_with_different_settings_are_not_merged(tmp_path, changed):
+    _fake_run(tmp_path, "tvsum", "baseline", "run_001", 0.50)
+    _fake_run(tmp_path, "tvsum", "baseline", "run_002", 0.60, **changed)
+    assert aggregate(tmp_path, verbose=False)["runs"].tolist() == [1, 1]
+
+
+def test_single_fold_runs_on_different_folds_are_not_merged(tmp_path):
+    for fold in range(3):
+        _fake_run(tmp_path, "tvsum", "baseline", f"run_{fold}", 0.50, folds_run=[fold])
+    assert aggregate(tmp_path, verbose=False)["folds"].tolist() == ["0", "1", "2"]
+
+
+def test_merged_row_lists_its_seeds(tmp_path):
+    for seed in (44, 42, 43):
+        _fake_run(tmp_path, "tvsum", "baseline", f"run_{seed}", 0.50, seed=seed)
+    assert aggregate(tmp_path, verbose=False)["seeds"].tolist() == ["42,43,44"]

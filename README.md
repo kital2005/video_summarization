@@ -49,6 +49,7 @@ python main.py dataset=tvsum model=baseline seed=42
 python main.py dataset=tvsum model=mlp train.lr=0.0005 train.epochs=50 train.batch_size=4
 python main.py dataset=tvsum model=pgl_sum train.lr=5e-5 train.weight_decay=1e-5 train.epochs=200 train.batch_size=40
 python main.py dataset=summe model=baseline train.epochs=40 evaluation.export_video=true
+python main.py dataset=tvsum model=baseline evaluation.folds=10   # 10 fold thay cho 5 fold
 python main.py --multirun dataset=tvsum train.lr=0.0001,0.0005,0.001 model.hidden_dim=128,256
 bash experiments/run_official.sh   # toàn bộ thí nghiệm, 6,5 - 8 giờ trên CPU
 ```
@@ -81,12 +82,15 @@ Trong mỗi thư mục có:
 | `predictions.npz`, `train_history.json` | điểm dự đoán của từng video, loss theo epoch |
 | `summary_videos/` | video tóm tắt, khi có video gốc |
 
-Bảng tổng hợp `outputs/summary.md` và `summary.csv` tự cập nhật sau mỗi lần chạy.
+Bảng tổng hợp `outputs/summary.md` và `summary.csv` tự cập nhật sau mỗi lần chạy. Chỉ những lần chạy cùng cấu hình,
+khác seed mới được gộp thành một dòng.
 Số liệu nhóm đã chạy: [docs/results.md](docs/results.md).
 
 ## Đánh giá
 
 - 5-fold theo video, seed 42, dùng chung cho mọi model.
+- Trước khi huấn luyện, chương trình kiểm tra file chia fold: dừng nếu có video vừa train vừa test, cảnh báo nếu có video
+  không được kiểm tra hoặc được kiểm tra nhiều lần.
 - Tóm tắt bằng knapsack, tối đa 15% độ dài video.
 - F1 so với từng người xem (TVSum lấy trung bình, SumMe lấy lớn nhất). Spearman, Kendall so với `gtscore`.
 

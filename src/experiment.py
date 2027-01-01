@@ -7,7 +7,7 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
 from .data.dataset import VideoSummDataset
-from .data.preprocessing import load_or_create_splits
+from .data.preprocessing import check_splits, load_or_create_splits
 from .evaluation.metrics import average_metrics, evaluate_video
 from .evaluation.summary import find_video_file, write_summary_video
 from .models import build_model
@@ -105,6 +105,8 @@ def _run(cfg, run: RunManager, logger) -> dict:
         else h5_path.parent / f"splits_{k}fold_seed{cfg.evaluation.split_seed}.json"
     )
     splits = load_or_create_splits(ds.keys, k, cfg.evaluation.split_seed, split_path)
+    for warning in check_splits(splits, ds.keys, split_path.name):
+        logger.warning(warning)
     fold_ids = list(range(len(splits))) if cfg.evaluation.fold < 0 else [int(cfg.evaluation.fold)]
     logger.info(f"Split: {split_path.name}; chạy các fold: {fold_ids}")
     run.update_status(folds_planned=fold_ids)
@@ -201,6 +203,7 @@ def _run(cfg, run: RunManager, logger) -> dict:
         "train": OmegaConf.to_container(cfg.train, resolve=True),
         "evaluation": OmegaConf.to_container(cfg.evaluation, resolve=True),
         "folds_run": fold_ids,
+        "split_file": split_path.name,
         "f1": overall["f1"],
         "f1_std": f1_std,
         "spearman": overall["spearman"],

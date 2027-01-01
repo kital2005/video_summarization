@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -32,21 +33,38 @@ def _normalize_split_entry(entry: dict) -> dict:
     raise ValueError("File split phải có (train, test) hoặc (train_keys, test_keys)")
 
 
+def check_splits(splits: list, keys, name: str) -> list:
+    keys = set(keys)
+    tested = Counter()
+    for i, s in enumerate(splits):
+        train, test = set(s["train"]), set(s["test"])
+        missing = (train | test) - keys
+        if missing:
+            raise ValueError(
+                f"Fold {i} trong {name} có video không tồn tại trong dữ liệu: {sorted(missing)[:5]}"
+            )
+        overlap = train & test
+        if overlap:
+            raise ValueError(
+                f"Rò rỉ dữ liệu: fold {i} trong {name} có video vừa train vừa test: {sorted(overlap)[:5]}"
+            )
+        tested.update(test)
+
+    warnings = []
+    if len(tested) < len(keys):
+        warnings.append(f"{name} chỉ kiểm tra {len(tested)}/{len(keys)} video")
+    repeated = sum(n > 1 for n in tested.values())
+    if repeated:
+        warnings.append(f"{name} có {repeated} video được kiểm tra ở nhiều fold")
+    return warnings
+
+
 def load_or_create_splits(keys, k: int, seed: int, split_path) -> list:
     split_path = Path(split_path)
-    keyset = set(keys)
     if split_path.exists():
         with open(split_path, "r", encoding="utf-8") as f:
             raw = json.load(f)
-        splits = [_normalize_split_entry(e) for e in raw]
-        for i, s in enumerate(splits):
-            missing = (set(s["train"]) | set(s["test"])) - keyset
-            if missing:
-                raise ValueError(
-                    f"Fold {i} trong {split_path.name} có video không tồn tại trong dữ liệu: "
-                    f"{sorted(missing)[:5]}"
-                )
-        return splits
+        return [_normalize_split_entry(e) for e in raw]
 
     splits = make_kfold_splits(keys, k, seed)
     split_path.parent.mkdir(parents=True, exist_ok=True)
