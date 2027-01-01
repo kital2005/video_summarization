@@ -57,8 +57,18 @@ Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Các tham số khác xem
 
 ## Kết quả
 
-Mỗi lần chạy có thư mục riêng `outputs/<dataset>/<model>/<tên run>/`, ví dụ `summe_baseline_ep40_s42_1224_1210`,
-gồm:
+Mỗi lần chạy có thư mục riêng `outputs/<dataset>/<model>/<tên run>_<trạng thái>/`, ví dụ `summe_baseline_ep40_s42_1224_1210_done`.
+
+| Đuôi tên thư mục | Ý nghĩa |
+| --- | --- |
+| `_running` | đang chạy; nếu không còn chạy mà vẫn có đuôi này thì chương trình đã bị tắt đột ngột |
+| `_done` | đã chạy xong |
+| `_interrupted` | bị dừng bằng Ctrl+C |
+| `_failed` | gặp lỗi, xem `error` trong `status.json` |
+
+Đừng mở file trong thư mục khi chương trình sắp kết thúc: Windows sẽ không cho đổi tên, khi đó xem trạng thái trong `status.json`.
+
+Trong mỗi thư mục có:
 
 | File | Nội dung |
 | --- | --- |
@@ -70,9 +80,6 @@ gồm:
 | `checkpoint_fold{k}.pth` | trọng số model của từng fold |
 | `predictions.npz`, `train_history.json` | điểm dự đoán của từng video, loss theo epoch |
 | `summary_videos/` | video tóm tắt, khi có video gốc |
-
-Trạng thái trong `status.json`: `running` (đang chạy), `done` (đã xong), `interrupted` (bị dừng bằng Ctrl+C),
-`failed` (gặp lỗi, xem `error`). Nếu không còn chạy mà vẫn ghi `running` thì chương trình đã bị tắt đột ngột.
 
 Bảng tổng hợp `outputs/summary.md` và `summary.csv` tự cập nhật sau mỗi lần chạy.
 Số liệu nhóm đã chạy: [docs/results.md](docs/results.md).

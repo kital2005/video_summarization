@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,6 +9,7 @@ from omegaconf import OmegaConf
 
 from src import experiment
 from src.utils.logger import get_logger
+from src.utils import run_manager
 from src.utils.run_manager import RunManager
 
 N_VIDEOS, N_FRAMES, STEP = 10, 120, 10
@@ -95,6 +97,7 @@ def _read(path):
 
 def test_finished_run_is_done_with_one_file_per_fold(run):
     run_dir = run()
+    assert run_dir.name.endswith("_done")
     status = _read(run_dir / "status.json")
     assert status["status"] == "done"
     assert status["folds_done"] == status["folds_planned"] == [0, 1, 2, 3, 4]
@@ -114,6 +117,7 @@ def test_finished_run_is_done_with_one_file_per_fold(run):
 )
 def test_stopped_run_is_marked_and_keeps_finished_folds(run, error, expected):
     run_dir = run(error)
+    assert run_dir.name.endswith(f"_{expected}")
     status = _read(run_dir / "status.json")
     assert status["status"] == expected
     assert status["finished_at"] is not None
@@ -126,6 +130,21 @@ def test_status_is_running_during_run(tmp_path):
     run = RunManager(tmp_path, "tvsum", "baseline", "r")
     with run.track_status(logging.getLogger("test_status")):
         assert _read(run.path("status.json"))["status"] == "running"
+        assert run.run_dir.name == "r_running"
+    assert run.run_dir.name == "r_done"
+
+
+def test_results_are_kept_when_folder_cannot_be_renamed(run, monkeypatch):
+    def locked(self, target):
+        raise PermissionError("thư mục đang mở")
+
+    monkeypatch.setattr(Path, "rename", locked)
+    monkeypatch.setattr(run_manager.time, "sleep", lambda seconds: None)
+    run_dir = run()
+    assert run_dir.name.endswith("_running")
+    assert _read(run_dir / "status.json")["status"] == "done"
+    assert (run_dir / "metrics.json").exists()
+    assert "Không đổi được tên thư mục" in (run_dir / "log.txt").read_text(encoding="utf-8")
 
 
 def test_every_log_line_has_date_and_time(tmp_path):

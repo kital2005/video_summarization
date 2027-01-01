@@ -1,5 +1,7 @@
 import json
+import logging
 import re
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -52,6 +54,9 @@ def build_run_name(dataset_name, model_name, epochs, seed, overrides=None, now=N
     return "_".join(str(p) for p in parts if p)
 
 
+RUN_STATES = ("running", "done", "interrupted", "failed")
+
+
 def timestamp() -> str:
     return datetime.now().isoformat(sep=" ", timespec="seconds")
 
@@ -61,16 +66,13 @@ class RunManager:
         base = resolve_path(root) / dataset_name / model_name
         base.mkdir(parents=True, exist_ok=True)
 
-        run_dir, n = base / run_name, 1
-        while True:
-            try:
-                run_dir.mkdir()
-                break
-            except FileExistsError:
-                n += 1
-                run_dir = base / f"{run_name}_{n}"
-        self.run_dir = run_dir
-        self.run_id = run_dir.name
+        run_id, n = run_name, 1
+        while any((base / f"{run_id}_{state}").exists() for state in RUN_STATES):
+            n += 1
+            run_id = f"{run_name}_{n}"
+        self.run_id = run_id
+        self.run_dir = base / f"{run_id}_running"
+        self.run_dir.mkdir()
         self.status = {}
 
     def path(self, name: str) -> Path:
@@ -96,10 +98,32 @@ class RunManager:
         except KeyboardInterrupt:
             self.update_status(status="interrupted", finished_at=timestamp())
             logger.warning("Trạng thái: interrupted")
+            self._rename_run_dir("interrupted", logger)
             raise
         except Exception as e:
             self.update_status(status="failed", finished_at=timestamp(), error=f"{type(e).__name__}: {e}")
             logger.exception("Trạng thái: failed")
+            self._rename_run_dir("failed", logger)
             raise
         self.update_status(status="done", finished_at=timestamp())
         logger.info("Trạng thái: done")
+        self._rename_run_dir("done", logger)
+
+    def _rename_run_dir(self, state: str, logger, retries: int = 5) -> None:
+        # Windows không cho đổi tên thư mục khi còn file đang mở
+        log_files = [h for h in logger.handlers if isinstance(h, logging.FileHandler)]
+        for h in log_files:
+            h.close()
+        target = self.run_dir.with_name(f"{self.run_id}_{state}")
+        for attempt in range(1, retries + 1):
+            try:
+                self.run_dir = self.run_dir.rename(target)
+                break
+            except OSError as e:
+                if attempt == retries:
+                    logger.warning(f"Không đổi được tên thư mục thành {target.name}: {e}")
+                    return
+                time.sleep(1)
+        for h in log_files:
+            logger.removeHandler(h)
+        logger.info(f"Thư mục kết quả: {self.run_dir}")

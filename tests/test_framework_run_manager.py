@@ -30,7 +30,12 @@ def test_runs_never_overwrite_each_other(tmp_path):
     runs = [RunManager(tmp_path, "tvsum", "baseline", "same_name") for _ in range(3)]
     assert [r.run_id for r in runs] == ["same_name", "same_name_2", "same_name_3"]
     assert all(r.run_dir.is_dir() for r in runs)
-    assert runs[0].run_dir.parent == tmp_path / "tvsum" / "baseline"
+    assert runs[0].run_dir == tmp_path / "tvsum" / "baseline" / "same_name_running"
+
+
+def test_new_run_does_not_reuse_name_of_finished_run(tmp_path):
+    (tmp_path / "tvsum" / "baseline" / "same_name_done").mkdir(parents=True)
+    assert RunManager(tmp_path, "tvsum", "baseline", "same_name").run_id == "same_name_2"
 
 
 def test_save_json_handles_numpy_and_nan(tmp_path):
