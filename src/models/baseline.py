@@ -5,7 +5,7 @@ from .model_factory import register_model
 
 
 @register_model("baseline")
-class BiLSTMBaseline(nn.Module):
+class BiLSTMScorer(nn.Module):
     def __init__(self, input_dim: int, hidden_dim: int = 256, num_layers: int = 1, dropout: float = 0.2):
         super().__init__()
         self.lstm = nn.LSTM(
@@ -27,18 +27,3 @@ class BiLSTMBaseline(nn.Module):
     def forward(self, visual_features, text_features=None):
         out, _ = self.lstm(visual_features)
         return torch.sigmoid(self.head(out)).squeeze(-1)
-
-
-@register_model("mlp")
-class MLPScorer(nn.Module):
-    def __init__(self, input_dim: int, hidden_dim: int = 256, dropout: float = 0.2):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(input_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(hidden_dim, 1),
-        )
-
-    def forward(self, visual_features, text_features=None):
-        return torch.sigmoid(self.net(visual_features)).squeeze(-1)

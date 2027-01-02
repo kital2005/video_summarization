@@ -1,0 +1,2 @@
+name: subsample
+stride: 2         # giữ 1 trong mỗi 2 khung đã lấy mẫu

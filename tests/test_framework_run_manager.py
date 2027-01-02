@@ -26,11 +26,24 @@ def test_run_name_includes_changed_params():
     assert name == "tvsum_baseline_ep50_s42_lr0.0005_bs4_h128_fold0_1224_0905"
 
 
+def test_run_name_shows_preprocess_and_early_stopping():
+    name = build_run_name("tvsum", "baseline", 50, 42,
+                          ["preprocess=smooth", "preprocess.window=7", "train.early_stopping.enabled=true",
+                           "train.early_stopping.patience=5"],
+                          now=datetime(2026, 12, 24, 9, 5))
+    assert name == "tvsum_baseline_ep50_s42_smooth_w7_es_pat5_1224_0905"
+
+
 def test_runs_never_overwrite_each_other(tmp_path):
     runs = [RunManager(tmp_path, "tvsum", "baseline", "same_name") for _ in range(3)]
     assert [r.run_id for r in runs] == ["same_name", "same_name_2", "same_name_3"]
     assert all(r.run_dir.is_dir() for r in runs)
-    assert runs[0].run_dir.parent == tmp_path / "tvsum" / "baseline"
+    assert runs[0].run_dir == tmp_path / "tvsum" / "baseline" / "same_name_running"
+
+
+def test_new_run_does_not_reuse_name_of_finished_run(tmp_path):
+    (tmp_path / "tvsum" / "baseline" / "same_name_done").mkdir(parents=True)
+    assert RunManager(tmp_path, "tvsum", "baseline", "same_name").run_id == "same_name_2"
 
 
 def test_save_json_handles_numpy_and_nan(tmp_path):

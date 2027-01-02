@@ -1,6 +1,6 @@
 name: pgl_sum
 num_segments: 4
 heads: 8
-fusion: add
+attn_fusion: add         # add | mult | avg | max
 pos_enc: absolute
 init_type: xavier

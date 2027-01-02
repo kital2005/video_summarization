@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.data.preprocessing import make_kfold_splits  # noqa: E402
+from src.data.splits import make_kfold_splits  # noqa: E402
 from src.evaluation.metrics import f1_against_users  # noqa: E402
 from src.evaluation.summary import generate_summary, knapsack, upsample_scores  # noqa: E402
 from src.models import build_model, list_models  # noqa: E402

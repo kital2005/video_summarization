@@ -1,55 +1,79 @@
-import json
-from pathlib import Path
-
 import numpy as np
+import torch
+
+PREPROCESSOR_REGISTRY = {}
 
 
-def make_kfold_splits(keys, k: int = 5, seed: int = 42) -> list:
-    keys = list(keys)
-    if k < 2 or k > len(keys):
-        raise ValueError(f"Số fold k={k} không hợp lệ với {len(keys)} video")
-    rng = np.random.RandomState(seed)
-    perm = rng.permutation(len(keys))
-    parts = np.array_split(perm, k)
-    splits = []
-    for i in range(k):
-        test_idx = set(parts[i].tolist())
-        splits.append(
-            {
-                "train": [keys[j] for j in range(len(keys)) if j not in test_idx],
-                "test": [keys[j] for j in sorted(test_idx)],
-            }
-        )
-    return splits
+def register_preprocessor(name: str):
+    def deco(cls):
+        if name in PREPROCESSOR_REGISTRY:
+            raise KeyError(f"Cách tiền xử lý '{name}' đã được đăng ký")
+        PREPROCESSOR_REGISTRY[name] = cls
+        return cls
+
+    return deco
 
 
-def _normalize_split_entry(entry: dict) -> dict:
-    if "train" in entry and "test" in entry:
-        return {"train": list(entry["train"]), "test": list(entry["test"])}
-    if "train_keys" in entry and "test_keys" in entry:
-        strip = lambda ks: [str(x).split("/")[-1] for x in ks]
-        return {"train": strip(entry["train_keys"]), "test": strip(entry["test_keys"])}
-    raise ValueError("File split phải có (train, test) hoặc (train_keys, test_keys)")
+def build_preprocessor(cfg: dict):
+    params = dict(cfg)
+    name = params.pop("name")
+    if name not in PREPROCESSOR_REGISTRY:
+        raise KeyError(f"Chưa có cách tiền xử lý '{name}'. Hiện có: {sorted(PREPROCESSOR_REGISTRY)}")
+    return PREPROCESSOR_REGISTRY[name](**params)
 
 
-def load_or_create_splits(keys, k: int, seed: int, split_path) -> list:
-    split_path = Path(split_path)
-    keyset = set(keys)
-    if split_path.exists():
-        with open(split_path, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        splits = [_normalize_split_entry(e) for e in raw]
-        for i, s in enumerate(splits):
-            missing = (set(s["train"]) | set(s["test"])) - keyset
-            if missing:
-                raise ValueError(
-                    f"Fold {i} trong {split_path.name} có video không tồn tại trong dữ liệu: "
-                    f"{sorted(missing)[:5]}"
-                )
-        return splits
+@register_preprocessor("none")
+class Preprocessor:
+    stride = 1
 
-    splits = make_kfold_splits(keys, k, seed)
-    split_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(split_path, "w", encoding="utf-8") as f:
-        json.dump(splits, f, indent=2)
-    return splits
+    def transform(self, features: np.ndarray) -> np.ndarray:
+        return features
+
+    def __call__(self, sample: dict) -> dict:
+        meta = dict(sample["segment_metadata"])
+        for key in ("picks", "gtscore"):
+            if meta[key] is not None:
+                meta[key] = meta[key][:: self.stride]
+        features = self.transform(sample["visual_features"].numpy()).astype(np.float32)
+        return {**sample, "visual_features": torch.from_numpy(features), "segment_metadata": meta}
+
+    def restore_scores(self, scores: np.ndarray, length: int) -> np.ndarray:
+        return np.repeat(scores, self.stride)[:length]
+
+
+@register_preprocessor("subsample")
+class Subsample(Preprocessor):
+    def __init__(self, stride: int = 2):
+        if stride < 1:
+            raise ValueError(f"preprocess.stride={stride} phải từ 1 trở lên")
+        self.stride = stride
+
+    def transform(self, features: np.ndarray) -> np.ndarray:
+        return features[:: self.stride]
+
+
+@register_preprocessor("smooth")
+class TemporalSmoothing(Preprocessor):
+    def __init__(self, window: int = 5):
+        if window < 1 or window % 2 == 0:
+            raise ValueError(f"preprocess.window={window} phải là số lẻ dương")
+        self.window = window
+
+    def transform(self, features: np.ndarray) -> np.ndarray:
+        pad = self.window // 2
+        padded = np.pad(features.astype(np.float64), ((pad + 1, pad), (0, 0)), mode="edge")
+        total = np.cumsum(padded, axis=0)
+        return (total[self.window :] - total[: -self.window]) / self.window
+
+
+@register_preprocessor("zscore")
+class ZScore(Preprocessor):
+    def transform(self, features: np.ndarray) -> np.ndarray:
+        return (features - features.mean(axis=0)) / (features.std(axis=0) + 1e-6)
+
+
+@register_preprocessor("minmax")
+class MinMax(Preprocessor):
+    def transform(self, features: np.ndarray) -> np.ndarray:
+        low, high = features.min(axis=0), features.max(axis=0)
+        return (features - low) / (high - low + 1e-6)

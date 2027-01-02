@@ -7,14 +7,15 @@ from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
 
 from .data.dataset import VideoSummDataset
-from .data.preprocessing import load_or_create_splits
+from .data.preprocessing import build_preprocessor
+from .data.splits import check_splits, load_or_create_splits, split_validation
 from .evaluation.metrics import average_metrics, evaluate_video
 from .evaluation.summary import find_video_file, write_summary_video
 from .models import build_model
 from .training.trainer import Trainer
 from .utils.logger import get_logger
 from .utils.paths import resolve_path
-from .utils.run_manager import RunManager, build_run_name
+from .utils.run_manager import RunManager, build_run_name, timestamp
 from .utils.seed import set_seed
 
 
@@ -51,11 +52,23 @@ def check_modality(modality: str) -> None:
 # Giá trị duy nhất hiện được hỗ trợ của các điểm mở rộng
 EXTENSION_DEFAULTS = {
     "model.representation.type": "direct",
+    "model.representation.agnostic_dim": 128,
+    "model.representation.specific_dim": 128,
     "model.alignment.type": "none",
+    "model.alignment.temperature": 0.07,
     "model.fusion.type": "none",
+    "model.fusion.num_heads": 4,
     "model.temporal.type": "none",
+    "model.temporal.num_layers": 2,
+    "model.temporal.num_heads": 4,
+    "model.temporal.graph_k": 5,
     "distillation.enabled": False,
+    "distillation.method": "none",
+    "distillation.teacher_ckpt": None,
+    "distillation.temperature": 4.0,
     "selection.method": "knapsack",
+    "selection.min_budget": 0.10,
+    "selection.max_budget": 0.20,
     "train.loss_weights.task": 1.0,
     "train.loss_weights.align": 0.0,
     "train.loss_weights.disentangle": 0.0,
@@ -78,6 +91,11 @@ def run_experiment(cfg) -> dict:
     run_name = build_run_name(cfg.dataset.name, cfg.model.name, cfg.train.epochs, cfg.seed, overrides)
     run = RunManager(cfg.output.root, cfg.dataset.name, cfg.model.name, run_name)
     logger = get_logger("vsum", run.path("log.txt"))
+    with run.track_status(logger):
+        return _run(cfg, run, logger)
+
+
+def _run(cfg, run: RunManager, logger) -> dict:
     run.save_config(cfg)
     logger.info(f"Thư mục kết quả: {run.run_dir}")
     logger.info(f"Cấu hình:\n{OmegaConf.to_yaml(cfg, resolve=True)}")
@@ -100,12 +118,22 @@ def run_experiment(cfg) -> dict:
         else h5_path.parent / f"splits_{k}fold_seed{cfg.evaluation.split_seed}.json"
     )
     splits = load_or_create_splits(ds.keys, k, cfg.evaluation.split_seed, split_path)
+    for warning in check_splits(splits, ds.keys, split_path.name):
+        logger.warning(warning)
     fold_ids = list(range(len(splits))) if cfg.evaluation.fold < 0 else [int(cfg.evaluation.fold)]
     logger.info(f"Split: {split_path.name}; chạy các fold: {fold_ids}")
+    run.update_status(folds_planned=fold_ids)
 
     model_cfg = {
         k_: v for k_, v in OmegaConf.to_container(cfg.model, resolve=True).items() if k_ not in MODEL_EXTENSIONS
     }
+    preprocess_cfg = OmegaConf.to_container(cfg.preprocess, resolve=True)
+    preprocess = build_preprocessor(preprocess_cfg)
+    early_stopping = cfg.train.early_stopping
+    logger.info(f"Tiền xử lý: {preprocess_cfg}")
+    if early_stopping.enabled:
+        logger.info(f"Early stopping: patience={early_stopping.patience}, val_ratio={early_stopping.val_ratio}")
+
     video_dir = resolve_path(cfg.dataset.video_dir) if cfg.dataset.video_dir else None
     budget, eval_metric = float(cfg.evaluation.budget), cfg.dataset.eval_metric
 
@@ -122,15 +150,25 @@ def run_experiment(cfg) -> dict:
         num_params = sum(p.numel() for p in model.parameters())
         trainer = Trainer(model, cfg.train, device, logger, seed=int(cfg.seed) + f)
 
-        train_samples = ds.samples(splits[f]["train"])
-        test_samples = ds.samples(splits[f]["test"])
-        info = trainer.fit(train_samples)
+        train_keys, val_keys = splits[f]["train"], []
+        if early_stopping.enabled:
+            train_keys, val_keys = split_validation(train_keys, early_stopping.val_ratio, int(cfg.seed) + f)
+        train_samples, val_samples, test_samples = (
+            ds.samples(keys) for keys in (train_keys, val_keys, splits[f]["test"])
+        )
+        info = trainer.fit([preprocess(s) for s in train_samples], [preprocess(s) for s in val_samples])
         train_time += info["train_time_sec"]
         histories[f"fold_{f}"] = info["loss"]
 
         t0 = time.time()
-        preds = {s["video_key"]: trainer.predict(s) for s in test_samples}
-        infer_time += time.time() - t0
+        preds = {
+            s["video_key"]: preprocess.restore_scores(
+                trainer.predict(preprocess(s)), len(s["segment_metadata"]["picks"])
+            )
+            for s in test_samples
+        }
+        fold_infer_time = time.time() - t0
+        infer_time += fold_infer_time
 
         per_video, saved = [], 0
         for s in test_samples:
@@ -158,6 +196,27 @@ def run_experiment(cfg) -> dict:
         )
         if cfg.output.save_checkpoint:
             trainer.save_checkpoint(run.path(f"checkpoint_fold{f}.pth"))
+        run.save_json(
+            f"metrics_fold{f}.json",
+            {
+                "run_id": run.run_id,
+                "dataset": cfg.dataset.name,
+                "model": cfg.model.name,
+                "seed": int(cfg.seed),
+                **avg,
+                "finished_at": timestamp(),
+                "train_time_sec": info["train_time_sec"],
+                "inference_time_sec": fold_infer_time,
+                "epochs_run": info["epochs_run"],
+                "best_epoch": info["best_epoch"],
+                "train_videos": [s["video_name"] for s in train_samples],
+                "val_videos": [s["video_name"] for s in val_samples],
+                "per_video": per_video,
+                "loss": info["loss"],
+                "val_loss": info.get("val_loss", []),
+            },
+        )
+        run.update_status(folds_done=run.status["folds_done"] + [f])
 
     overall = {
         m: float(np.nanmean([p[m] for p in per_fold]))
@@ -172,11 +231,13 @@ def run_experiment(cfg) -> dict:
         "dataset_version": _data_version(h5_path),
         "model": cfg.model.name,
         "model_params": {k_: v for k_, v in model_cfg.items() if k_ != "name"},
+        "preprocess": preprocess_cfg,
         "modality": str(cfg.modality),
         "seed": int(cfg.seed),
         "train": OmegaConf.to_container(cfg.train, resolve=True),
         "evaluation": OmegaConf.to_container(cfg.evaluation, resolve=True),
         "folds_run": fold_ids,
+        "split_file": split_path.name,
         "f1": overall["f1"],
         "f1_std": f1_std,
         "spearman": overall["spearman"],

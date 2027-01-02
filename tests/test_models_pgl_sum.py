@@ -24,6 +24,17 @@ def test_pgl_sum_output_shape_and_range(dim):
     assert float(out.min()) >= 0.0 and float(out.max()) <= 1.0
 
 
+def test_pgl_sum_attention_fusion_is_configurable():
+    torch.manual_seed(0)
+    x = torch.randn(1, 40, 64)
+    outputs = []
+    for attn_fusion in ("add", "max"):
+        torch.manual_seed(0)
+        model = build_model({"name": "pgl_sum", "attn_fusion": attn_fusion}, input_dim=64).eval()
+        outputs.append(model(x))
+    assert not torch.allclose(*outputs)
+
+
 def test_pgl_sum_backward():
     model = build_model({"name": "pgl_sum"}, input_dim=64)
     out = model(torch.randn(1, 40, 64))

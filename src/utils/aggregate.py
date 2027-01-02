@@ -4,6 +4,22 @@ import pandas as pd
 
 from .paths import resolve_path
 
+CONFIG_KEYS = ["dataset", "model", "model_params", "preprocess", "lr", "batch_size", "epochs", "weight_decay",
+               "optimizer", "loss", "grad_clip", "early_stopping", "folds", "split_file", "budget", "modality"]
+
+
+def _describe(params: dict) -> str:
+    return ", ".join(f"{k}={v}" for k, v in sorted(params.items()))
+
+
+def _describe_preprocess(cfg: dict) -> str:
+    params = _describe({k: v for k, v in cfg.items() if k != "name"})
+    return cfg.get("name", "none") + (f" ({params})" if params else "")
+
+
+def _describe_early_stopping(cfg: dict) -> str:
+    return _describe({k: v for k, v in cfg.items() if k != "enabled"}) if cfg.get("enabled") else "off"
+
 
 def collect_runs(root) -> pd.DataFrame:
     root = resolve_path(root)
@@ -15,6 +31,7 @@ def collect_runs(root) -> pd.DataFrame:
         except Exception:
             continue
         tr = m.get("train", {})
+        ev = m.get("evaluation") or {}
         coverage = m.get("coverage")
         if coverage is None:
             ratios = [f.get("summary_ratio") for f in m.get("per_fold", []) if f.get("summary_ratio") is not None]
@@ -24,14 +41,21 @@ def collect_runs(root) -> pd.DataFrame:
                 "run": str(mpath.parent.relative_to(root)),
                 "dataset": m.get("dataset"),
                 "model": m.get("model"),
-                "model_params": ", ".join(f"{k}={v}" for k, v in sorted(m.get("model_params", {}).items())),
+                "model_params": _describe(m.get("model_params", {})),
+                "preprocess": _describe_preprocess(m.get("preprocess", {})),
                 "lr": tr.get("lr"),
                 "batch_size": tr.get("batch_size"),
                 "epochs": tr.get("epochs"),
+                "weight_decay": tr.get("weight_decay"),
+                "optimizer": tr.get("optimizer"),
+                "loss": tr.get("loss"),
+                "grad_clip": tr.get("grad_clip"),
+                "early_stopping": _describe_early_stopping(tr.get("early_stopping", {})),
                 "modality": m.get("modality", "video"),
-                "budget": (m.get("evaluation") or {}).get("budget"),
+                "budget": ev.get("budget"),
                 "seed": m.get("seed"),
-                "folds": len(m.get("folds_run", [])),
+                "folds": ",".join(str(f) for f in m.get("folds_run", [])),
+                "split_file": m.get("split_file"),
                 "f1": m.get("f1"),
                 "spearman": m.get("spearman"),
                 "kendall": m.get("kendall"),
@@ -59,10 +83,10 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
         return df
     df.to_csv(root / "summary_runs.csv", index=False)
 
-    keys = ["dataset", "model", "model_params", "lr", "batch_size", "epochs", "folds", "budget", "modality"]
-    g = df.groupby(keys, dropna=False)
+    g = df.groupby(CONFIG_KEYS, dropna=False)
     table = g.agg(
         runs=("run", "count"),
+        seeds=("seed", lambda s: ",".join(str(v) for v in sorted(s.dropna().unique()))),
         f1_mean=("f1", "mean"),
         f1_std=("f1", "std"),
         spearman=("spearman", "mean"),
@@ -83,7 +107,9 @@ def aggregate(root="outputs", verbose: bool = True) -> pd.DataFrame:
     table = table.rename(columns={"model": "Model", "dataset": "Dataset"})
     out = table[
         ["Model", "Dataset", "F1 (%)", "Spearman", "Kendall", "Coverage (%)",
-         "Budget (%)", "runs", "model_params", "lr", "batch_size", "epochs", "Thời gian train (s)", "num_params"]
+         "Budget (%)", "runs", "seeds", "model_params", "preprocess", "lr", "batch_size", "epochs", "weight_decay",
+         "optimizer", "loss", "grad_clip", "early_stopping", "folds", "split_file", "modality", "Thời gian train (s)",
+         "num_params"]
     ]
     out.to_csv(root / "summary.csv", index=False)
     md = _md_table(out)

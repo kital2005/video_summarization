@@ -46,7 +46,7 @@ python evaluation/choose_best_epoch.py Summaries/PGL-SUM/exp1 TVSum
 - File: `src/models/pgl_sum.py` (đăng ký `@register_model("pgl_sum")`), cấu hình `configs/model/pgl_sum.yaml`,
   test `tests/test_models_pgl_sum.py`.
 - Phần mô hình giữ nguyên từ `model/layers/attention.py` và `model/layers/summarizer.py`. Chỉ sửa: gộp import,
-  bỏ qua đoạn rỗng khi video quá ngắn, thêm lớp bọc `PGLSum` (đầu vào (B, T, D), đầu ra (B, T)).
+  bỏ qua đoạn rỗng khi video quá ngắn, thêm lớp bọc `PGLSumScorer` (đầu vào (B, T, D), đầu ra (B, T)).
 - `input_dim` lấy từ dữ liệu. Ràng buộc: `input_dim` chia hết cho `heads`, và `input_dim // num_segments` chia hết cho 4.
 - Khởi tạo trọng số (xavier, bias 0.1) lấy từ `Solver.init_weights` của repo gốc, đặt trong `__init__` của model.
 
