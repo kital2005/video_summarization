@@ -106,6 +106,7 @@ Model có sẵn: `baseline` (BiLSTM), `mlp`, `pgl_sum`. Danh sách đầy đủ 
 ```bash
 bash experiments/run_official.sh                 # tất cả các nhóm, khoảng 11 - 13 giờ trên CPU
 bash experiments/run_official.sh lr hidden       # chỉ chạy nhóm được chọn
+SEEDS="42 43 44" bash experiments/run_official.sh   # mọi bảng TVSum chạy 3 seed, khoảng 19 giờ
 ```
 
 Trong mỗi nhóm chỉ đổi một giá trị, các giá trị còn lại giữ như mặc định (batch size 8, lr 1e-4, 100 epoch, weight decay 0, 5 fold).

@@ -41,25 +41,17 @@ Cả hai nằm trong khoảng −1 đến 1, gần 0 nghĩa là gần như khôn
 
 Điểm ngẫu nhiên vẫn đạt F1 khá cao vì việc chia đoạn và knapsack ảnh hưởng mạnh đến kết quả. Vì vậy cần xem thêm Spearman và Kendall.
 
-## 5. Kết quả baseline (5-fold, seed 42)
+## 5. Kết quả
 
-| F1 (%) | Spearman | Kendall | Coverage (%) | Thời gian train (s) | Số tham số |
-|---|---|---|---|---|---|
-| 55.50 ± 3.33 | 0.4083 | 0.2867 | 14.8 | 744.2 | 2 757 121 |
-
-hidden 256, 100 epoch, CPU. Lệnh: `python main.py dataset=tvsum output.max_videos_per_fold=3`. `±` là độ lệch giữa các fold. Bảng so sánh các model: `docs/results.md`.
+Kết quả TVSum và SumMe nằm trong `docs/results.md`.
 
 ## 6. Video tóm tắt
 
-Mỗi fold tạo 3 video trong `summary_videos/` của lần chạy trên. Ngân sách 15%, coverage trung bình 14.8%. Âm thanh của đúng các đoạn được chọn được ghép vào bằng ffmpeg (`imageio-ffmpeg`); video gốc không có tiếng thì bản tóm tắt cũng không có.
+Video nằm trong `summary_videos/` của mỗi lần chạy, mặc định tối đa 2 video mỗi fold (`output.max_videos_per_fold`). Ngân sách 15%, coverage trung bình 14.8%. Âm thanh của đúng các đoạn được chọn được ghép vào bằng ffmpeg (`imageio-ffmpeg`); video gốc không có tiếng thì bản tóm tắt cũng không có.
 
 ## 7. SumMe
 
 - 25 video; file `eccv16_dataset_summe_google_pool5.h5` (repo PGL-SUM) có sẵn `video_name` nên không cần ánh xạ. Video gốc từ `SumMe.zip` (ETH Zurich).
 - Chia 5-fold theo video (`datasets/summe/splits_5fold_seed42.json`). F1 lấy người xem khớp nhất (`max`), nên không so trực tiếp với F1 của TVSum.
 
-| F1 (%) | Spearman | Kendall | Coverage (%) | Thời gian train (s) | Số tham số |
-|---|---|---|---|---|---|
-| 42.72 ± 5.48 | -0.0956 | -0.0662 | 14.6 | 259.7 | 2 757 121 |
-
-Baseline, hidden 256, 100 epoch, CPU. Lệnh: `python main.py dataset=summe`. Spearman và Kendall âm nhẹ: thứ hạng dự đoán không khớp với `gtscore`; nhóm chưa phân tích nguyên nhân.
+Lệnh: `python main.py dataset=summe`. Spearman và Kendall hơi âm: thứ hạng dự đoán không khớp với `gtscore`; nhóm chưa phân tích nguyên nhân.
